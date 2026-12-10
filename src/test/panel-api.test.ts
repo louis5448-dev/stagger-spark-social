@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addOrder, getBalance, getServices, normalizeApiUrl, parseServices } from "@/lib/panel-api.server";
+import { addOrder, discoverPanel, getBalance, getServices, normalizeApiUrl, parseServices } from "@/lib/panel-api.server";
 
 const reply = (body: string, status = 200) => new Response(body, { status });
 afterEach(() => vi.unstubAllGlobals());
@@ -33,5 +33,15 @@ describe("universal panel API", () => {
     expect(parseServices({ "7": { name: "Likes", rate: 1 } })[0]?.service).toBe("7");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply('[{"service":1,"name":"A","rate":"1","min":"1","max":"9"}]')));
     expect(await getServices("https://p.com/api/v2", "k")).toHaveLength(1);
+  });
+  it("finds a provider that wants the key as a bearer token and remembers that format", async () => {
+    const f = vi.fn((_url: string, init: RequestInit) => {
+      const auth = new Headers(init.headers).get("Authorization");
+      return Promise.resolve(auth === "Bearer secret-key-123" ? reply('{"balance":"4.20","currency":"USD"}') : reply('{"error":"API key is required"}', 401));
+    });
+    vi.stubGlobal("fetch", f);
+    const found = await discoverPanel("https://p.com/api/v3", "secret-key-123");
+    expect(found.adapter.auth).toBe("bearer");
+    expect(found.balance).toEqual({ balance: 4.2, currency: "USD" });
   });
 });

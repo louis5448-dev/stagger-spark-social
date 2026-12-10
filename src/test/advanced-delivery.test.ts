@@ -22,15 +22,25 @@ describe("multi-service pacing", () => {
       "A",
     ]);
   });
-  it("fails over immediately only on an active-link collision", async () => {
+  it("tries the primary three times, then the first backup", async () => {
     const send = vi
       .fn()
+      .mockRejectedValueOnce(new Error("Active order with this link"))
+      .mockRejectedValueOnce(new Error("Active order with this link"))
       .mockRejectedValueOnce(new Error("Active order with this link"))
       .mockResolvedValueOnce("order-2");
     await expect(
       dispatchPool(["A", "B"], send, (e) => e instanceof Error && activeLinkCollision(e.message)),
     ).resolves.toEqual({ member: "B", orderId: "order-2" });
-    expect(send.mock.calls.map((c) => c[0])).toEqual(["A", "B"]);
+    expect(send.mock.calls.map((c) => c[0])).toEqual(["A", "A", "A", "B"]);
+  });
+  it("stays on the primary when a retry gets through", async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("You have an active order with this link"))
+      .mockResolvedValueOnce("order-1");
+    await expect(dispatchPool(["A", "B"], send, () => true)).resolves.toEqual({ member: "A", orderId: "order-1" });
+    expect(send).toHaveBeenCalledTimes(2);
   });
   it("never fails over on an ambiguous outcome that could double-send", async () => {
     const send = vi.fn().mockRejectedValue(new Error("Network timeout"));
@@ -39,15 +49,15 @@ describe("multi-service pacing", () => {
     ).rejects.toThrow("Network timeout");
     expect(send).toHaveBeenCalledTimes(1);
   });
-  it("returns collision after every compatible service is busy", async () => {
+  it("reports a collision, not a failure, after primary and both backups stay busy", async () => {
     const send = vi.fn().mockRejectedValue(new Error("active order"));
     await expect(dispatchPool(["A", "B", "C"], send, () => true)).rejects.toThrow("active order");
-    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls.map((c) => c[0])).toEqual(["A", "A", "A", "B", "B", "B", "C", "C", "C"]);
   });
-  it("queues for two minutes plus bounded jitter", () => {
+  it("queues for one minute plus bounded jitter", () => {
     const now = Date.parse("2026-12-09T12:00:00Z");
-    expect(Date.parse(collisionDelay(now, 0)) - now).toBe(120000);
-    expect(Date.parse(collisionDelay(now, 1)) - now).toBe(150000);
+    expect(Date.parse(collisionDelay(now, 0)) - now).toBe(60000);
+    expect(Date.parse(collisionDelay(now, 1)) - now).toBe(90000);
   });
 });
 describe("honest delivery and countdown", () => {
@@ -103,9 +113,8 @@ describe("optional reel context and privacy", () => {
   });
   it("removes provider identities and IDs from customer log text", () => {
     const raw = "SMM Raja order 999 service 123 active order";
-    expect(publicLog(raw, "run", "info")).toBe(
-      "A batch is queued for the next compatible delivery slot.",
-    );
+    expect(publicLog(raw, "run", "info")).toBe("Batch delivery status updated.");
+    expect(publicLog("views run #2: 200 sent via backup service 55", "run", "info")).toBe("Batch delivery status updated.");
     expect(publicLog("Secret Panel failed service 987", "run", "error")).toBe(
       "Delivery needs attention. Support can check this order.",
     );

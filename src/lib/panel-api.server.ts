@@ -73,8 +73,8 @@ async function once(apiUrl: string, apiKey: string, params: Record<string, strin
   const err = errorText(json);
   if (err) {
     if (/incorrect request|unknown action|invalid action|method not allowed|not found/i.test(err)) throw new NotUnderstood(err);
-    if (/missing.*(key|token)|required.*(key|token)|unauthenticated|authorization.*required/i.test(err)) throw new AuthShape("Authentication format not accepted");
-    throw new PanelError(err.replaceAll(apiKey, "[redacted]"), "rejected");
+    if (/(missing|required|no|empty).*(key|token)|(key|token).*(required|missing|not provided|is empty)|unauthenticated|authorization.*required/i.test(err)) throw new AuthShape("Authentication format not accepted");
+    throw new PanelError(apiKey.length >= 8 ? err.replaceAll(apiKey, "[redacted]") : err, "rejected");
   }
   if (res.status === 404 || res.status === 405) throw new NotUnderstood(`HTTP ${res.status}`);
   if (!res.ok) throw new PanelError(`Panel replied with HTTP ${res.status}`, "unknown");

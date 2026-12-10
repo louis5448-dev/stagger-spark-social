@@ -81,3 +81,7 @@ Common findings:
 - Per-customer Apify BYOK uses encrypted user_integrations, claim_reel_preflight and bounded cached Actor jobs; unique claims prevent duplicate paid lookups and integration failures never block delivery.
 - Lock only a fresh server-owned reel snapshot during placement; platform counts include organic activity and provider acceptance is never reported as fulfillment.
 - Split order presentation into OrderSections and TaskSchedule while mutations stay in the owning route; this keeps the screens below the source size limit without altering workflow.
+- Runs go primary → 2 retries on active-link rejection → backups in order → requeue, never fail; customers pay only their chosen retail service and never see backup or active-order details.
+- Convert provider money to INR from cached currency_rates; never invent a rate.
+- panels.api_adapter stores only the verified request shape; never retry an order in another format after an unclear reply.
+- After a remix, re-create the on_auth_user_created_role trigger and the every-minute scheduler job.
