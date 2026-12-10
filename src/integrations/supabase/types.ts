@@ -256,6 +256,7 @@ export type Database = {
       }
       panels: {
         Row: {
+          api_adapter: Json | null
           api_format: string
           api_key_ciphertext: string
           api_url: string
@@ -273,6 +274,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          api_adapter?: Json | null
           api_format?: string
           api_key_ciphertext: string
           api_url: string
@@ -289,6 +291,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          api_adapter?: Json | null
           api_format?: string
           api_key_ciphertext?: string
           api_url?: string

@@ -6,6 +6,7 @@ const ADMIN_NAV = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard },
   { to: "/admin/providers", label: "Providers", icon: PlugZap },
   { to: "/admin/services", label: "Services & pricing", icon: Tags },
+  { to: "/admin/backups", label: "Backup services", icon: ShieldCheck },
   { to: "/admin/orders", label: "Orders", icon: ListOrdered },
   { to: "/admin/customers", label: "Customers", icon: Users },
   { to: "/admin/settings", label: "Settings", icon: Settings2 },

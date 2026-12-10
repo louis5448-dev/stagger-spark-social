@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { usePanels, useServices, useSettings } from "@/hooks/use-data";
 import { applyServiceMarkup, updateServiceRetail } from "@/lib/admin.functions";
+import { toInr } from "@/lib/currency";
 import { useCurrency } from "@/hooks/use-currency";
 import { fmtMoney } from "@/lib/money";
 import { marginPercent, priceWithMarkup } from "@/lib/pricing";
@@ -82,7 +83,7 @@ function AdminServicesPage() {
         services.map((service) => [
           service.id,
           String(
-            service.sell_rate ?? ((fx.convert(service.rate, panel?.currency) !== null) ? priceWithMarkup(fx.convert(service.rate, panel?.currency) ?? 0, settings?.default_markup ?? 40) : ""),
+            service.sell_rate ?? ((toInr(service.rate, panel?.currency, fx.data?.rates ?? []) !== null) ? priceWithMarkup(toInr(service.rate, panel?.currency, fx.data?.rates ?? []) ?? 0, settings?.default_markup ?? 40) : ""),
           ),
         ]),
       ),

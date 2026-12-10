@@ -8,10 +8,9 @@ import {
   activeLinkCollision,
   collisionDelay,
   dispatchPool,
-  rotatePool,
   type PoolService,
 } from "./service-pool";
-import { addOrder, getStatuses, PanelError } from "./panel-api.server";
+import { addOrder, getStatuses, PanelError, panelAdapterSchema, type PanelAdapter } from "./panel-api.server";
 
 type Run = {
   id: string;
@@ -24,21 +23,23 @@ type Run = {
   attempts: number;
   comments?: string | null;
 };
-const keyCache = new Map<string, { url: string; key: string; name: string }>();
+const keyCache = new Map<string, { url: string; key: string; name: string; adapter: PanelAdapter | undefined }>();
 
 async function panelCreds(panelId: string) {
   const hit = keyCache.get(panelId);
   if (hit) return hit;
   const { data } = await admin
     .from("panels")
-    .select("api_url, api_key_ciphertext, name")
+    .select("api_url, api_key_ciphertext, name, api_adapter")
     .eq("id", panelId)
     .maybeSingle();
   if (!data) throw new PanelError("Panel was deleted", "rejected");
+  const parsed = panelAdapterSchema.safeParse(data.api_adapter);
   const v = {
     url: data.api_url,
     key: await decryptSecret(data.api_key_ciphertext),
     name: data.name,
+    adapter: parsed.success ? parsed.data : undefined,
   };
   keyCache.set(panelId, v);
   return v;
@@ -123,7 +124,7 @@ async function sendRun(run: Run, maxRetries: number) {
     }
     if (!pool.length) throw new PanelError("No compatible service covers this batch", "rejected");
     const result = await dispatchPool(
-      rotatePool(pool, run.seq),
+      pool,
       async (member) => {
         const creds = await panelCreds(member.panel_id);
         return addOrder(
@@ -133,9 +134,12 @@ async function sendRun(run: Run, maxRetries: number) {
           task.link,
           run.quantity,
           fullRun?.comments ?? undefined,
+          creds.adapter,
         );
       },
       (e) => e instanceof PanelError && e.kind === "rejected" && activeLinkCollision(e.message),
+      2,
+      () => new Promise((resolve) => setTimeout(resolve, 750 + Math.random() * 500)),
     );
     const orderId = result.orderId;
     const sentAt = new Date();
@@ -157,7 +161,7 @@ async function sendRun(run: Run, maxRetries: number) {
       run.id,
       "info",
       "run",
-      `${metric.metric} run #${run.seq}: ${run.quantity} sent — order ${orderId} (${delay >= 0 ? "+" : ""}${delay}s)`,
+      `${metric.metric} run #${run.seq}: ${run.quantity} sent via ${result.member.panel_id === metric.panel_id && result.member.service_id === metric.service_id ? "primary" : "backup"} service ${result.member.service_id} — order ${orderId} (${delay >= 0 ? "+" : ""}${delay}s)`,
       false,
       { planned_at: run.planned_at, sent_at: sentAt.toISOString(), delay_s: delay },
     );
@@ -186,7 +190,7 @@ async function sendRun(run: Run, maxRetries: number) {
         run.id,
         "info",
         "run",
-        `${metric.metric} run #${run.seq} waiting — previous order on this link is still active; will try again in about 2 minutes`,
+        `${metric.metric} run #${run.seq} waiting — previous order on this link is still active; will try again in about a minute`,
       );
     } else if (rejected && run.attempts <= maxRetries) {
       // Panel explicitly refused: no order exists, so retrying cannot double-send.
@@ -322,6 +326,7 @@ async function pollStatuses() {
         creds.url,
         creds.key,
         list.map((l) => l.order),
+        creds.adapter,
       );
       for (const l of list) {
         const s = res[l.order];

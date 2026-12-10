@@ -38,15 +38,14 @@ export function ServicePoolEditor({ id, name }: { id: string; name: string }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline" aria-label={`Manage pool for ${name}`}>
-          Service pool
+          Backup services
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delivery service pool</DialogTitle>
+          <DialogTitle>Primary & backup services</DialogTitle>
           <DialogDescription>
-            Primary service plus up to two backups. Services alternate by batch; active-link
-            collisions try the next compatible service.
+            Primary service plus up to two backups. Every batch starts with the primary. Explicit active-link rejections get two retries before the next compatible backup.
           </DialogDescription>
         </DialogHeader>
         <p className="text-xs text-muted-foreground">
@@ -79,7 +78,7 @@ export function ServicePoolEditor({ id, name }: { id: string; name: string }) {
                   <span className="block font-medium">{c.name}</span>
                   <span className="text-xs text-muted-foreground">
                     {c.panels.name} · ID {c.service_id}
-                    {c.id === id ? " · Primary" : ""}
+                    {c.id === id ? " · Primary" : members.includes(c.id) ? ` · Backup ${members.indexOf(c.id)}` : ""}
                   </span>
                 </span>
               </label>

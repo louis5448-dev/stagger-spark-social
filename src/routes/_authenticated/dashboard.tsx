@@ -74,7 +74,6 @@ function Dashboard() {
   const failed = tasks.filter((t) =>
     t.runs?.some((r) => r.status === "failed" || r.status === "unknown"),
   );
-  const live = tasks.filter((t) => t.status === "running" || t.status === "paused");
   const since = useMemo(() => new Date(hourNow - days * 86400000).toISOString(), [days, hourNow]);
   const { data: sentRuns = [] } = useQuery({
     queryKey: ["customer-growth", since],

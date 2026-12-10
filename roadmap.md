@@ -6,3 +6,4 @@
 - [ ] Admin Backup services and finder, primary-first two-retry collision queue with unchanged customer charges.
 - [ ] Portability guide and verification; current full database data awaits official export upload (user agreed).
 - [ ] Run rule tests, lint, typecheck and browser checks, then commit.
+- [ ] Update PANEL_KEY_SECRET — secure update form declined; waiting for the owner to reopen it or update in Project Settings → Secrets.

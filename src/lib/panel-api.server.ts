@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { isRecord, scalarText } from "./guards";
 // Universal SMM panel API client. Works with the standard SMM API (v1, v2, v3 and most
 // Perfect Panel / SmartPanel style variants). A request is sent as form POST first; if the
@@ -12,11 +13,15 @@ export class PanelError extends Error {
 
 type Mode = "form" | "json" | "get";
 const MODES: Mode[] = ["form", "json", "get"];
+export const panelAdapterSchema = z.object({ mode: z.enum(["form", "json", "get"]), auth: z.enum(["key", "api_key", "token", "bearer", "header"]), rest: z.boolean() });
+export type PanelAdapter = z.infer<typeof panelAdapterSchema>;
+const DEFAULT_ADAPTER: PanelAdapter = { mode: "form", auth: "key", rest: false };
 const UA = "Mozilla/5.0 (compatible; StaggerlyPanelClient/2.0)";
 
 /** Trims the URL and adds /api/v2 when only a domain was entered. */
 export function normalizeApiUrl(raw: string) {
   const u = new URL(raw.trim());
+  if (!["https:", "http:"].includes(u.protocol) || u.username || u.password || /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[|.*\.local$)/i.test(u.hostname)) throw new Error("Use a public provider API URL");
   const path = u.pathname.replace(/\/+$/, "");
   if (path === "" || path === "/api") u.pathname = "/api/v2";
   else u.pathname = path;
@@ -25,6 +30,7 @@ export function normalizeApiUrl(raw: string) {
 
 // The panel did not understand the request shape, so another format may work.
 class NotUnderstood extends Error {}
+class AuthShape extends Error {}
 
 function errorText(json: unknown): string | null {
   if (!isRecord(json)) return null;
@@ -34,39 +40,51 @@ function errorText(json: unknown): string | null {
   return typeof e === "string" ? e : JSON.stringify(e);
 }
 
-async function once(apiUrl: string, apiKey: string, params: Record<string, string>, mode: Mode, timeoutMs: number): Promise<unknown> {
-  const all = { key: apiKey, ...params };
+async function once(apiUrl: string, apiKey: string, params: Record<string, string>, mode: Mode, timeoutMs: number, adapter: PanelAdapter = DEFAULT_ADAPTER): Promise<unknown> {
+  const all = { ...params };
+  if (!["bearer", "header"].includes(adapter.auth)) all[adapter.auth] = apiKey;
   const headers: Record<string, string> = { Accept: "application/json, text/plain, */*", "User-Agent": UA };
+  if (adapter.auth === "bearer") headers["Authorization"] = `Bearer ${apiKey}`;
+  if (adapter.auth === "header") headers["X-API-Key"] = apiKey;
   let url = apiUrl;
-  let init: RequestInit = { method: "POST", headers, redirect: "follow", signal: AbortSignal.timeout(timeoutMs) };
+  if (adapter.rest) {
+    const action = params["action"];
+    const endpoint = action === "add" ? "orders" : action === "status" ? "orders/status" : action;
+    url = `${apiUrl.replace(/\/$/, "")}/${endpoint ?? ""}`;
+    delete all["action"];
+  }
+  let init: RequestInit = { method: "POST", headers, redirect: "error", signal: AbortSignal.timeout(timeoutMs) };
   if (mode === "form") { headers["Content-Type"] = "application/x-www-form-urlencoded"; init.body = new URLSearchParams(all); }
   else if (mode === "json") { headers["Content-Type"] = "application/json"; init.body = JSON.stringify(all); }
-  else { const u = new URL(apiUrl); for (const [k, v] of Object.entries(all)) u.searchParams.set(k, v); url = u.toString(); init = { ...init, method: "GET" }; }
+  else { const u = new URL(url); for (const [k, v] of Object.entries(all)) u.searchParams.set(k, v); url = u.toString(); init = { ...init, method: "GET" }; }
 
   let res: Response;
-  try { res = await fetch(url, init); } catch (e) {
-    throw new PanelError(`Could not reach the panel: ${e instanceof Error ? e.message : "network error"}`, "unknown");
+  try { res = await fetch(url, init); } catch {
+    throw new PanelError("Could not reach the panel. Check its API URL and network access.", "unknown");
   }
   const text = (await res.text()).replace(/^\uFEFF/, "").trim();
   let json: unknown;
   try { json = JSON.parse(text); } catch {
-    if (res.status === 401 || res.status === 403) throw new PanelError(`Panel refused access (HTTP ${res.status})`, "rejected");
+    if (res.status === 401 || res.status === 403) throw new PanelError(`Panel refused access (HTTP ${res.status}). Check the API key and provider IP allowlist; provider-side protection may require approval.`, "rejected");
     if (res.status >= 500) throw new PanelError(`Panel replied with HTTP ${res.status}`, "unknown");
+    if (params["action"] === "add" && res.status !== 404 && res.status !== 405) throw new PanelError("Unclear provider response; verify the order before retrying.", "unknown");
     throw new NotUnderstood(`HTTP ${res.status}, non-JSON reply`);
   }
   const err = errorText(json);
   if (err) {
     if (/incorrect request|unknown action|invalid action|method not allowed|not found/i.test(err)) throw new NotUnderstood(err);
-    throw new PanelError(err, "rejected");
+    if (/missing.*(key|token)|required.*(key|token)|unauthenticated|authorization.*required/i.test(err)) throw new AuthShape("Authentication format not accepted");
+    throw new PanelError(err.replaceAll(apiKey, "[redacted]"), "rejected");
   }
   if (res.status === 404 || res.status === 405) throw new NotUnderstood(`HTTP ${res.status}`);
   if (!res.ok) throw new PanelError(`Panel replied with HTTP ${res.status}`, "unknown");
   return json;
 }
 
-async function call(apiUrl: string, apiKey: string, params: Record<string, string>, timeoutMs = 20000): Promise<unknown> {
+async function call(apiUrl: string, apiKey: string, params: Record<string, string>, timeoutMs = 20000, adapter?: PanelAdapter): Promise<unknown> {
   let url: string;
   try { url = normalizeApiUrl(apiUrl); } catch { throw new PanelError("API URL is not valid", "rejected"); }
+  if (adapter) return once(url, apiKey, params, adapter.mode, timeoutMs, adapter);
   let last = "";
   for (const mode of MODES) {
     try { return await once(url, apiKey, params, mode, timeoutMs); }
@@ -128,17 +146,40 @@ export function parseOrderId(j: unknown) {
   return id;
 }
 
-export async function getBalance(url: string, key: string) {
-  return parseBalance(await call(url, key, { action: "balance" }));
+export async function discoverPanel(url: string, key: string) {
+  const normalized = normalizeApiUrl(url);
+  const shapes: PanelAdapter[] = [
+    ...MODES.map((mode) => ({ mode, auth: "key", rest: false } satisfies PanelAdapter)),
+    ...["api_key", "token", "bearer", "header"].flatMap((auth) => {
+      const parsed = panelAdapterSchema.shape.auth.parse(auth);
+      return [false, true].map((rest) => ({ mode: "json", auth: parsed, rest } satisfies PanelAdapter));
+    }),
+  ];
+  const started = Date.now();
+  for (const adapter of shapes) {
+    if (Date.now() - started > 25000) break;
+    try {
+      const balance = parseBalance(await once(normalized, key, { action: "balance" }, adapter.mode, Math.min(8000, 26000 - (Date.now() - started)), adapter));
+      if (!Number.isFinite(balance.balance)) continue;
+      return { balance, adapter };
+    } catch (error) {
+      if (error instanceof NotUnderstood || error instanceof AuthShape) continue;
+      throw error;
+    }
+  }
+  throw new PanelError("No supported API format found. Check the provider API documentation.", "rejected");
 }
-export async function getServices(url: string, key: string): Promise<PanelService[]> {
-  return parseServices(await call(url, key, { action: "services" }, 30000));
+export async function getBalance(url: string, key: string, adapter?: PanelAdapter) {
+  return parseBalance(await call(url, key, { action: "balance" }, 20000, adapter));
 }
-export async function addOrder(url: string, key: string, service: string, link: string, quantity: number, comments?: string) {
-  return parseOrderId(await call(url, key, { action: "add", service, link, quantity: String(quantity), ...(comments ? { comments } : {}) }, 15000));
+export async function getServices(url: string, key: string, adapter?: PanelAdapter): Promise<PanelService[]> {
+  return parseServices(await call(url, key, { action: "services" }, 30000, adapter));
 }
-export async function getStatuses(url: string, key: string, orders: string[]) {
-  const j = unwrap(await call(url, key, { action: "status", orders: orders.join(",") }));
+export async function addOrder(url: string, key: string, service: string, link: string, quantity: number, comments?: string, adapter?: PanelAdapter) {
+  return parseOrderId(await call(url, key, { action: "add", service, link, quantity: String(quantity), ...(comments ? { comments } : {}) }, 15000, adapter));
+}
+export async function getStatuses(url: string, key: string, orders: string[], adapter?: PanelAdapter) {
+  const j = unwrap(await call(url, key, { action: "status", orders: orders.join(",") }, 20000, adapter));
   const out: Record<string, { status?: string; remains?: unknown; error?: string }> = {};
   if (!isRecord(j)) return out;
   for (const [order, v] of Object.entries(j)) {

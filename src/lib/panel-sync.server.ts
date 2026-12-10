@@ -1,6 +1,11 @@
 export async function syncPanelServices(admin: typeof import("@/integrations/supabase/client.server").supabaseAdmin, panel: { id: string; user_id: string; api_url: string; name: string }, key: string) {
   const api = await import("./panel-api.server");
-  const list = await api.getServices(panel.api_url, key);
+  const { data: stored } = await admin.from("panels").select("api_adapter").eq("id", panel.id).single();
+  const known = api.panelAdapterSchema.safeParse(stored?.api_adapter);
+  const adapter = known.success ? known.data : (await api.discoverPanel(panel.api_url, key)).adapter;
+  const balance = await api.getBalance(panel.api_url, key, adapter);
+  const list = await api.getServices(panel.api_url, key, adapter);
+  await admin.from("panels").update({ api_adapter: adapter, currency: balance.currency, balance: Number.isFinite(balance.balance) ? balance.balance : null }).eq("id", panel.id);
   const now = new Date().toISOString();
   for (let i = 0; i < list.length; i += 500) {
     const chunk = list.slice(i, i + 500).map((s) => ({

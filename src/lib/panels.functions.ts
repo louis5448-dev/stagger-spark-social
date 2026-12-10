@@ -67,8 +67,8 @@ export const testPanel = createServerFn({ method: "POST" })
     const { panel, key, admin } = await loadPanel(context.userId, data.panelId, true);
     const api = await import("./panel-api.server");
     try {
-      const bal = await api.getBalance(panel.api_url, key);
-      const services = await api.getServices(panel.api_url, key);
+      const { balance: bal, adapter } = await api.discoverPanel(panel.api_url, key);
+      const services = await api.getServices(panel.api_url, key, adapter);
       await admin
         .from("panels")
         .update({
@@ -76,6 +76,7 @@ export const testPanel = createServerFn({ method: "POST" })
           last_error: null,
           balance: Number.isFinite(bal.balance) ? bal.balance : null,
           currency: bal.currency,
+          api_adapter: adapter,
         })
         .eq("id", panel.id);
       return {

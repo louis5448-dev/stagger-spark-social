@@ -12,7 +12,7 @@ export function rotatePool<T>(members: T[], seq: number): T[] {
   return [...members.slice(start), ...members.slice(0, start)];
 }
 export function collisionDelay(now: number, jitter: number) {
-  return new Date(now + 120000 + Math.min(1, Math.max(0, jitter)) * 30000).toISOString();
+  return new Date(now + 60000 + Math.min(1, Math.max(0, jitter)) * 30000).toISOString();
 }
 export function activeLinkCollision(message: string) {
   return /active order.*link|active order.*same|already.*(order|progress).*link|active order/i.test(
@@ -23,14 +23,19 @@ export async function dispatchPool<T>(
   members: T[],
   send: (member: T) => Promise<string>,
   isCollision: (error: unknown) => boolean,
+  retries = 2,
+  beforeRetry: () => Promise<void> = () => Promise.resolve(),
 ) {
   let last: unknown = new Error("No compatible delivery service");
   for (const member of members) {
-    try {
-      return { orderId: await send(member), member };
-    } catch (error) {
-      if (!isCollision(error)) throw error;
-      last = error;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        return { orderId: await send(member), member };
+      } catch (error) {
+        if (!isCollision(error)) throw error;
+        last = error;
+        if (attempt < retries) await beforeRetry();
+      }
     }
   }
   throw last;

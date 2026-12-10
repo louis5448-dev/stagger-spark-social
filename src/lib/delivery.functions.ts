@@ -42,11 +42,11 @@ export const getTaskDelivery = createServerFn({ method: "GET" })
       })),
       runs: runs.data.map((r) => ({
         ...r,
-        dispatch_panel_id: null,
-        dispatch_service_id: null,
+        dispatch_panel_id: isAdmin ? r.dispatch_panel_id : null,
+        dispatch_service_id: isAdmin ? r.dispatch_service_id : null,
         comments: null,
         panel_order_id: isAdmin ? r.panel_order_id : null,
-        error: isAdmin ? r.error : r.error ? "Delivery update pending" : null,
+        error: isAdmin ? r.error : r.status === "pending" ? null : r.error ? "Delivery update pending" : null,
       })),
     };
   });
