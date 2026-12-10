@@ -1,2 +1,0 @@
-REVOKE ALL ON public.user_integrations FROM anon,authenticated; GRANT SELECT(user_id,token_last4,verified_at) ON public.user_integrations TO authenticated; GRANT ALL ON public.user_integrations TO service_role;
-REVOKE ALL ON public.reel_preflights FROM anon,authenticated; GRANT SELECT(id,user_id,link,status,snapshot,created_at,updated_at) ON public.reel_preflights TO authenticated; GRANT ALL ON public.reel_preflights TO service_role;

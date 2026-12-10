@@ -1,3 +1,0 @@
-CREATE FUNCTION public.claim_reel_refresh(_user_id uuid, _link text) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE claimed uuid; BEGIN UPDATE public.reel_preflights SET status='pending',actor_run_id=NULL,dataset_id=NULL,snapshot=NULL,created_at=now(),updated_at=now() WHERE user_id=_user_id AND link=_link AND ((status='ready' AND updated_at < now()-interval '1 minute') OR created_at < now()-interval '10 minutes') RETURNING id INTO claimed; RETURN claimed; END $$;
-REVOKE EXECUTE ON FUNCTION public.claim_reel_refresh(uuid,text) FROM public,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.claim_reel_refresh(uuid,text) TO service_role;
