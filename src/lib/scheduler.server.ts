@@ -80,7 +80,7 @@ async function sendRun(run: Run, maxRetries: number) {
   const [{ data: metric }, { data: task }] = await Promise.all([
     admin
       .from("task_metrics")
-      .select("metric, panel_id, service_id, retail_service_id")
+      .select("metric, panel_id, service_id, retail_service_id, backup_service_ids")
       .eq("id", run.metric_id)
       .maybeSingle(),
     admin.from("tasks").select("link, name").eq("id", run.task_id).maybeSingle(),
@@ -120,6 +120,16 @@ async function sendRun(run: Run, maxRetries: number) {
             ? [service]
             : [];
         });
+      }
+    }
+    if (!metric.retail_service_id && metric.backup_service_ids.length) {
+      const { data: backups } = await admin
+        .from("panel_services")
+        .select("id,panel_id,service_id,min_qty,max_qty")
+        .in("id", metric.backup_service_ids);
+      for (const id of metric.backup_service_ids) {
+        const b = backups?.find((s) => s.id === id);
+        if (b && run.quantity >= b.min_qty && run.quantity <= b.max_qty) pool.push(b);
       }
     }
     if (!pool.length) throw new PanelError("No compatible service covers this batch", "rejected");

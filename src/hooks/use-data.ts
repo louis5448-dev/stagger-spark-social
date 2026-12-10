@@ -28,7 +28,7 @@ const PANEL_COLS =
 export const usePanels = () =>
   useQuery({
     queryKey: qk.panels,
-    queryFn: () => must(supabase.from("panels").select(PANEL_COLS).order("created_at")),
+    queryFn: () => must(supabase.from("panels").select(PANEL_COLS).eq("pro_owned", false).order("created_at")),
   });
 
 export async function fetchAllServices(panelId: string) {
@@ -140,7 +140,7 @@ export const useAdminStats = () =>
     queryKey: ["admin-stats"],
     queryFn: async () => {
       const [total, visible, attention] = await Promise.all([
-        supabase.from("panel_services").select("id", { count: "exact", head: true }),
+        supabase.from("panel_services").select("id", { count: "exact", head: true }).eq("pro_owned", false),
         supabase
           .from("panel_services")
           .select("id", { count: "exact", head: true })

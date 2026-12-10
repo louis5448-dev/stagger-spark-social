@@ -196,6 +196,7 @@ export type Database = {
           name: string
           panel_id: string
           platform: string | null
+          pro_owned: boolean
           rate: number
           refill: boolean
           sell_rate: number | null
@@ -216,6 +217,7 @@ export type Database = {
           name: string
           panel_id: string
           platform?: string | null
+          pro_owned?: boolean
           rate?: number
           refill?: boolean
           sell_rate?: number | null
@@ -235,6 +237,7 @@ export type Database = {
           name?: string
           panel_id?: string
           platform?: string | null
+          pro_owned?: boolean
           rate?: number
           refill?: boolean
           sell_rate?: number | null
@@ -268,6 +271,7 @@ export type Database = {
           last_error: string | null
           last_synced_at: string | null
           name: string
+          pro_owned: boolean
           service_count: number
           status: string
           user_id: string
@@ -286,6 +290,7 @@ export type Database = {
           last_error?: string | null
           last_synced_at?: string | null
           name: string
+          pro_owned?: boolean
           service_count?: number
           status?: string
           user_id: string
@@ -303,8 +308,40 @@ export type Database = {
           last_error?: string | null
           last_synced_at?: string | null
           name?: string
+          pro_owned?: boolean
           service_count?: number
           status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      pro_bundles: {
+        Row: {
+          created_at: string
+          id: string
+          items: NonNullable<Json>
+          name: string
+          platform: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          items?: NonNullable<Json>
+          name: string
+          platform?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          items?: NonNullable<Json>
+          name?: string
+          platform?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -467,6 +504,7 @@ export type Database = {
       }
       task_metrics: {
         Row: {
+          backup_service_ids: string[]
           gap_variance: number
           id: string
           lag_minutes: number
@@ -486,6 +524,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          backup_service_ids?: string[]
           gap_variance?: number
           id?: string
           lag_minutes?: number
@@ -504,6 +543,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          backup_service_ids?: string[]
           gap_variance?: number
           id?: string
           lag_minutes?: number

@@ -22,7 +22,7 @@ export const getServicePool = createServerFn({ method: "GET" })
     const { data: candidates, error: candidateError } = await admin
       .from("panel_services")
       .select("id,name,service_id,panel_id,type,platform,min_qty,max_qty,panels(name)")
-      .eq("platform", base.platform ?? "")
+      .eq("platform", base.platform ?? "").eq("pro_owned", false)
       .lte("min_qty", base.min_qty)
       .gte("max_qty", base.max_qty)
       .order("name")
