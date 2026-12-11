@@ -10,6 +10,8 @@ import { addProPanel, deleteProPanel, refreshProBalance, syncProPanel } from "@/
 import { proKeys, useProPanels } from "@/hooks/use-pro";
 import { ago } from "@/lib/format";
 
+const onErr = (e: Error) => toast.error(e.message);
+
 export function ProBalances() {
   const { data = [] } = useProPanels();
   if (!data.length) return <p className="text-sm text-muted-foreground">No panels connected yet. Add one in the API tab.</p>;
@@ -32,10 +34,13 @@ export function ProPanels() {
   const [form, setForm] = useState({ name: "", apiUrl: "", apiKey: "" });
   const add = useServerFn(addProPanel), sync = useServerFn(syncProPanel), bal = useServerFn(refreshProBalance), del = useServerFn(deleteProPanel);
   const refresh = () => { void qc.invalidateQueries({ queryKey: proKeys.panels }); void qc.invalidateQueries({ queryKey: proKeys.services }); };
-  const onErr = (e: Error) => toast.error(e.message);
   const addM = useMutation({ mutationFn: () => add({ data: form }), onSuccess: () => { toast.success("Panel connected and services synced"); setForm({ name: "", apiUrl: "", apiKey: "" }); refresh(); }, onError: onErr });
   const act = useMutation({
-    mutationFn: (v: { kind: "sync" | "balance" | "delete"; panelId: string }) => (v.kind === "sync" ? sync : v.kind === "balance" ? bal : del)({ data: { panelId: v.panelId } }),
+    mutationFn: async (v: { kind: "sync" | "balance" | "delete"; panelId: string }) => {
+      const d = { data: { panelId: v.panelId } };
+      const r: { ok: boolean; error?: string } = v.kind === "sync" ? await sync(d) : v.kind === "balance" ? await bal(d) : await del(d);
+      if (!r.ok) throw new Error(r.error ?? "That did not work");
+    },
     onSuccess: refresh,
     onError: onErr,
   });

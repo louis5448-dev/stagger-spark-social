@@ -7,3 +7,5 @@
 - [ ] Portability guide and verification; current full database data awaits official export upload (user agreed).
 - [x] Run rule tests, lint, typecheck and browser checks, then commit.
 - [ ] Live check with a real provider: needs the owner to sign up (first account becomes admin) and add the provider key.
+
+- [ ] Update PANEL_KEY_SECRET via secure form (after remix)

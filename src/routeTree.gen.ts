@@ -20,6 +20,7 @@ import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authent
 import { Route as AuthenticatedLogsRouteImport } from './routes/_authenticated/logs'
 import { Route as AuthenticatedOrderRouteImport } from './routes/_authenticated/order'
 import { Route as AuthenticatedPanelsRouteImport } from './routes/_authenticated/panels'
+import { Route as AuthenticatedProRouteImport } from './routes/_authenticated/pro'
 import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticated/services'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
@@ -93,6 +94,11 @@ const AuthenticatedOrderRoute = AuthenticatedOrderRouteImport.update({
 const AuthenticatedPanelsRoute = AuthenticatedPanelsRouteImport.update({
   id: '/panels',
   path: '/panels',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedProRoute = AuthenticatedProRouteImport.update({
+  id: '/pro',
+  path: '/pro',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedServicesRoute = AuthenticatedServicesRouteImport.update({
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/logs': typeof AuthenticatedLogsRoute
   '/order': typeof AuthenticatedOrderRoute
   '/panels': typeof AuthenticatedPanelsRoute
+  '/pro': typeof AuthenticatedProRoute
   '/services': typeof AuthenticatedServicesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/support': typeof AuthenticatedSupportRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/logs': typeof AuthenticatedLogsRoute
   '/order': typeof AuthenticatedOrderRoute
   '/panels': typeof AuthenticatedPanelsRoute
+  '/pro': typeof AuthenticatedProRoute
   '/services': typeof AuthenticatedServicesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/support': typeof AuthenticatedSupportRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/_authenticated/logs': typeof AuthenticatedLogsRoute
   '/_authenticated/order': typeof AuthenticatedOrderRoute
   '/_authenticated/panels': typeof AuthenticatedPanelsRoute
+  '/_authenticated/pro': typeof AuthenticatedProRoute
   '/_authenticated/services': typeof AuthenticatedServicesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
@@ -298,6 +307,7 @@ export interface FileRouteTypes {
     | '/logs'
     | '/order'
     | '/panels'
+    | '/pro'
     | '/services'
     | '/settings'
     | '/support'
@@ -326,6 +336,7 @@ export interface FileRouteTypes {
     | '/logs'
     | '/order'
     | '/panels'
+    | '/pro'
     | '/services'
     | '/settings'
     | '/support'
@@ -357,6 +368,7 @@ export interface FileRouteTypes {
     | '/_authenticated/logs'
     | '/_authenticated/order'
     | '/_authenticated/panels'
+    | '/_authenticated/pro'
     | '/_authenticated/services'
     | '/_authenticated/settings'
     | '/_authenticated/support'
@@ -463,6 +475,13 @@ declare module '@tanstack/react-router' {
       path: '/panels'
       fullPath: '/panels'
       preLoaderRoute: typeof AuthenticatedPanelsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pro': {
+      id: '/_authenticated/pro'
+      path: '/pro'
+      fullPath: '/pro'
+      preLoaderRoute: typeof AuthenticatedProRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/services': {
@@ -644,6 +663,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLogsRoute: typeof AuthenticatedLogsRoute
   AuthenticatedOrderRoute: typeof AuthenticatedOrderRoute
   AuthenticatedPanelsRoute: typeof AuthenticatedPanelsRoute
+  AuthenticatedProRoute: typeof AuthenticatedProRoute
   AuthenticatedServicesRoute: typeof AuthenticatedServicesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
@@ -661,6 +681,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLogsRoute: AuthenticatedLogsRoute,
   AuthenticatedOrderRoute: AuthenticatedOrderRoute,
   AuthenticatedPanelsRoute: AuthenticatedPanelsRoute,
+  AuthenticatedProRoute: AuthenticatedProRoute,
   AuthenticatedServicesRoute: AuthenticatedServicesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
