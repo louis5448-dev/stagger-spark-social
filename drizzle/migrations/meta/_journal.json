@@ -1,27 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1796898684650,
-      "tag": "0000_remember_panel_protocol",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1796902726432,
-      "tag": "0001_restore_first_signup_admin_trigger",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796917481093,
-      "tag": "0002_pro_workspace",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }
