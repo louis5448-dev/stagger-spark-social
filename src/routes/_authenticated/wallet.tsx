@@ -1,8 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SUPPORT_URL, SUPPORT_HANDLE } from "@/lib/support";
+import { AddFunds, Deposits, depositsOptions } from "@/components/payments/Deposits";
 import { useWallet, useWalletTransactions } from "@/hooks/use-data";
 import { fmtMoney } from "@/lib/money";
 import { fmtTime } from "@/lib/format";
@@ -10,6 +8,7 @@ import { fmtTime } from "@/lib/format";
 const KIND: Record<string, string> = { order: "Order", refund: "Refund", adjustment: "Adjustment", deposit: "Deposit" };
 
 export const Route = createFileRoute("/_authenticated/wallet")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(depositsOptions),
   head: () => ({
     meta: [
       { title: "Wallet — Staggerly" },
@@ -34,11 +33,9 @@ function WalletPage() {
           <h1 className="num mt-2 text-4xl font-semibold">{fmtMoney(wallet?.balance ?? 0)}</h1>
           {wallet?.suspended && <p className="mt-2 text-sm text-destructive">This account is suspended.</p>}
         </div>
-        <Button asChild>
-          <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer"><Plus /> Add funds</a>
-        </Button>
+        <AddFunds />
       </section>
-      <p className="mt-3 text-sm text-muted-foreground">Add funds opens Telegram to {SUPPORT_HANDLE}. Contact us for payment instructions; your balance changes only after payment is confirmed.</p>
+      <Deposits />
       <h2 className="mb-3 mt-8 text-lg font-semibold">History</h2>
       {isLoading && <Skeleton className="h-40 rounded-3xl" />}
       {error && <p className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">{error.message}</p>}

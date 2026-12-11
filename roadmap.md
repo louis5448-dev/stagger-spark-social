@@ -1,4 +1,6 @@
 # Current build
+- [x] Restore the missing shared logo using a current-project asset, preserving existing effects.
+- [ ] QR deposits and admin/Telegram approval: owner approved the existing phone-based UPI ID; implement and verify request/review flow.
 - [x] Embed the existing optional Apify preview and verified baseline in Pro New order.
 - [x] Give verified Pro members owner-scoped provider and saved-bundle Copilot guidance without retail checkout tools.
 - [x] Restore and verify the managed every-minute scheduler (active job 1); unauthenticated calls return 401.

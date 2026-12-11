@@ -1,0 +1,20 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { authorizedTelegram, callbackDecision, depositSchema } from "@/lib/payments";
+import { invokeHandler } from "./invoke";
+const mocks=vi.hoisted(()=>({rpc:vi.fn(),notify:vi.fn()}));
+vi.mock("@tanstack/react-start",()=>({createServerFn:()=>{let validate:((input:unknown)=>unknown)|undefined;const builder={middleware:()=>builder,inputValidator:(v:(input:unknown)=>unknown)=>{validate=v;return builder;},handler:(h:(input:unknown)=>unknown)=>(input:{data:unknown;context:unknown})=>h({...input,data:validate?validate(input.data):input.data})};return builder;}}));
+vi.mock("@/integrations/supabase/auth-middleware",()=>({requireSupabaseAuth:{}}));
+vi.mock("@/integrations/supabase/client.server",()=>({supabaseAdmin:{rpc:mocks.rpc}}));
+vi.mock("@/lib/payments.server",()=>({notifyDeposit:mocks.notify}));
+import { submitDeposit, reviewDeposit } from "@/lib/payments.functions";
+beforeEach(()=>vi.clearAllMocks());
+describe("Payment approval rules",()=>{
+ it("only authorizes configured Telegram owner in their private chat",()=>{expect(authorizedTelegram(8535088861,8535088861)).toBe(true);expect(authorizedTelegram(8535088862,8535088861)).toBe(false);expect(authorizedTelegram(8535088861,-100)).toBe(false);});
+ it("requires a 12-digit UTR",()=>{expect(depositSchema.safeParse({amount:500,utr:"123456789012"}).success).toBe(true);expect(depositSchema.safeParse({amount:500,utr:"123456"}).success).toBe(false);});
+ it("rejects invalid monetary amounts",()=>{expect(depositSchema.safeParse({amount:0,utr:"123456789012"}).success).toBe(false);expect(depositSchema.safeParse({amount:1.001,utr:"123456789012"}).success).toBe(false);});
+ it("validates callback action and request UUID",()=>{expect(callbackDecision("approve:10000000-0000-4000-8000-000000000001")).toEqual({approve:true,id:"10000000-0000-4000-8000-000000000001"});expect(callbackDecision("approve:abc")).toBe(null);});
+ it("submits only as the signed-in customer without directly crediting wallet",async()=>{mocks.rpc.mockResolvedValue({data:"10000000-0000-4000-8000-000000000001",error:null});mocks.notify.mockResolvedValue(undefined);await invokeHandler(submitDeposit,{data:{amount:500,utr:"123456789012"},context:{userId:"customer"}});expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("submit_payment_deposit",{_user_id:"customer",_amount:500,_utr:"123456789012"});});
+ it("blocks non-admin reviews before privileged writes",async()=>{const rpc=vi.fn().mockResolvedValue({data:false,error:null});await expect(invokeHandler(reviewDeposit,{data:{id:"10000000-0000-4000-8000-000000000001",approve:true},context:{userId:"customer",supabase:{rpc}}})).rejects.toThrow("Admin access required");expect(mocks.rpc).not.toHaveBeenCalled();});
+ it("keeps request saved when Telegram is unavailable",async()=>{mocks.rpc.mockResolvedValue({data:"10000000-0000-4000-8000-000000000001",error:null});mocks.notify.mockRejectedValue(new Error("offline"));await expect(invokeHandler(submitDeposit,{data:{amount:500,utr:"123456789012"},context:{userId:"customer"}})).resolves.toMatchObject({notified:false});});
+ it("surfaces duplicate UTR without sending a second alert",async()=>{mocks.rpc.mockResolvedValue({data:null,error:{code:"23505"}});await expect(invokeHandler(submitDeposit,{data:{amount:500,utr:"123456789012"},context:{userId:"customer"}})).rejects.toThrow("already been submitted");expect(mocks.notify).not.toHaveBeenCalled();});
+});

@@ -1,4 +1,4 @@
-import logoIcon from "@/assets/staggerly-mark.png.asset.json";
+import logoIcon from "@/assets/staggerly-logo.png.asset.json";
 
 export function Logo({ className = "" }: { className?: string }) {
   return (

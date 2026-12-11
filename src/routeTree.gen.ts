@@ -29,6 +29,7 @@ import { Route as ApiCopilotRouteImport } from './routes/api/copilot'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminBackupsRouteImport } from './routes/_authenticated/admin.backups'
 import { Route as AuthenticatedAdminCustomersRouteImport } from './routes/_authenticated/admin.customers'
+import { Route as AuthenticatedAdminDepositsRouteImport } from './routes/_authenticated/admin.deposits'
 import { Route as AuthenticatedAdminOrdersRouteImport } from './routes/_authenticated/admin.orders'
 import { Route as AuthenticatedAdminProvidersRouteImport } from './routes/_authenticated/admin.providers'
 import { Route as AuthenticatedAdminServicesRouteImport } from './routes/_authenticated/admin.services'
@@ -39,6 +40,7 @@ import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedTasksTaskIdRouteImport } from './routes/_authenticated/tasks.$taskId'
 import { Route as AuthenticatedTasksNewRouteImport } from './routes/_authenticated/tasks.new'
 import { Route as ApiPublicSchedulerTickRouteImport } from './routes/api/public/scheduler/tick'
+import { Route as ApiPublicTelegramPaymentRouteImport } from './routes/api/public/telegram/payment'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -143,6 +145,12 @@ const AuthenticatedAdminCustomersRoute =
     path: '/customers',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminDepositsRoute =
+  AuthenticatedAdminDepositsRouteImport.update({
+    id: '/deposits',
+    path: '/deposits',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminOrdersRoute =
   AuthenticatedAdminOrdersRouteImport.update({
     id: '/orders',
@@ -200,6 +208,12 @@ const ApiPublicSchedulerTickRoute = ApiPublicSchedulerTickRouteImport.update({
   path: '/api/public/scheduler/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTelegramPaymentRoute =
+  ApiPublicTelegramPaymentRouteImport.update({
+    id: '/api/public/telegram/payment',
+    path: '/api/public/telegram/payment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -220,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/api/copilot': typeof ApiCopilotRoute
   '/admin/backups': typeof AuthenticatedAdminBackupsRoute
   '/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/admin/deposits': typeof AuthenticatedAdminDepositsRoute
   '/admin/orders': typeof AuthenticatedAdminOrdersRoute
   '/admin/providers': typeof AuthenticatedAdminProvidersRoute
   '/admin/services': typeof AuthenticatedAdminServicesRoute
@@ -231,6 +246,7 @@ export interface FileRoutesByFullPath {
   '/copilot/': typeof AuthenticatedCopilotIndexRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/api/public/scheduler/tick': typeof ApiPublicSchedulerTickRoute
+  '/api/public/telegram/payment': typeof ApiPublicTelegramPaymentRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -249,6 +265,7 @@ export interface FileRoutesByTo {
   '/api/copilot': typeof ApiCopilotRoute
   '/admin/backups': typeof AuthenticatedAdminBackupsRoute
   '/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/admin/deposits': typeof AuthenticatedAdminDepositsRoute
   '/admin/orders': typeof AuthenticatedAdminOrdersRoute
   '/admin/providers': typeof AuthenticatedAdminProvidersRoute
   '/admin/services': typeof AuthenticatedAdminServicesRoute
@@ -260,6 +277,7 @@ export interface FileRoutesByTo {
   '/copilot': typeof AuthenticatedCopilotIndexRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/api/public/scheduler/tick': typeof ApiPublicSchedulerTickRoute
+  '/api/public/telegram/payment': typeof ApiPublicTelegramPaymentRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -282,6 +300,7 @@ export interface FileRoutesById {
   '/api/copilot': typeof ApiCopilotRoute
   '/_authenticated/admin/backups': typeof AuthenticatedAdminBackupsRoute
   '/_authenticated/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/_authenticated/admin/deposits': typeof AuthenticatedAdminDepositsRoute
   '/_authenticated/admin/orders': typeof AuthenticatedAdminOrdersRoute
   '/_authenticated/admin/providers': typeof AuthenticatedAdminProvidersRoute
   '/_authenticated/admin/services': typeof AuthenticatedAdminServicesRoute
@@ -293,6 +312,7 @@ export interface FileRoutesById {
   '/_authenticated/copilot/': typeof AuthenticatedCopilotIndexRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/api/public/scheduler/tick': typeof ApiPublicSchedulerTickRoute
+  '/api/public/telegram/payment': typeof ApiPublicTelegramPaymentRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -315,6 +335,7 @@ export interface FileRouteTypes {
     | '/api/copilot'
     | '/admin/backups'
     | '/admin/customers'
+    | '/admin/deposits'
     | '/admin/orders'
     | '/admin/providers'
     | '/admin/services'
@@ -326,6 +347,7 @@ export interface FileRouteTypes {
     | '/copilot/'
     | '/tasks/'
     | '/api/public/scheduler/tick'
+    | '/api/public/telegram/payment'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -344,6 +366,7 @@ export interface FileRouteTypes {
     | '/api/copilot'
     | '/admin/backups'
     | '/admin/customers'
+    | '/admin/deposits'
     | '/admin/orders'
     | '/admin/providers'
     | '/admin/services'
@@ -355,6 +378,7 @@ export interface FileRouteTypes {
     | '/copilot'
     | '/tasks'
     | '/api/public/scheduler/tick'
+    | '/api/public/telegram/payment'
   id:
     | '__root__'
     | '/'
@@ -376,6 +400,7 @@ export interface FileRouteTypes {
     | '/api/copilot'
     | '/_authenticated/admin/backups'
     | '/_authenticated/admin/customers'
+    | '/_authenticated/admin/deposits'
     | '/_authenticated/admin/orders'
     | '/_authenticated/admin/providers'
     | '/_authenticated/admin/services'
@@ -387,6 +412,7 @@ export interface FileRouteTypes {
     | '/_authenticated/copilot/'
     | '/_authenticated/tasks/'
     | '/api/public/scheduler/tick'
+    | '/api/public/telegram/payment'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -396,6 +422,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiCopilotRoute: typeof ApiCopilotRoute
   ApiPublicSchedulerTickRoute: typeof ApiPublicSchedulerTickRoute
+  ApiPublicTelegramPaymentRoute: typeof ApiPublicTelegramPaymentRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -540,6 +567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminCustomersRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/deposits': {
+      id: '/_authenticated/admin/deposits'
+      path: '/deposits'
+      fullPath: '/admin/deposits'
+      preLoaderRoute: typeof AuthenticatedAdminDepositsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/orders': {
       id: '/_authenticated/admin/orders'
       path: '/orders'
@@ -610,12 +644,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSchedulerTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/telegram/payment': {
+      id: '/api/public/telegram/payment'
+      path: '/api/public/telegram/payment'
+      fullPath: '/api/public/telegram/payment'
+      preLoaderRoute: typeof ApiPublicTelegramPaymentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminBackupsRoute: typeof AuthenticatedAdminBackupsRoute
   AuthenticatedAdminCustomersRoute: typeof AuthenticatedAdminCustomersRoute
+  AuthenticatedAdminDepositsRoute: typeof AuthenticatedAdminDepositsRoute
   AuthenticatedAdminOrdersRoute: typeof AuthenticatedAdminOrdersRoute
   AuthenticatedAdminProvidersRoute: typeof AuthenticatedAdminProvidersRoute
   AuthenticatedAdminServicesRoute: typeof AuthenticatedAdminServicesRoute
@@ -627,6 +669,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
   {
     AuthenticatedAdminBackupsRoute: AuthenticatedAdminBackupsRoute,
     AuthenticatedAdminCustomersRoute: AuthenticatedAdminCustomersRoute,
+    AuthenticatedAdminDepositsRoute: AuthenticatedAdminDepositsRoute,
     AuthenticatedAdminOrdersRoute: AuthenticatedAdminOrdersRoute,
     AuthenticatedAdminProvidersRoute: AuthenticatedAdminProvidersRoute,
     AuthenticatedAdminServicesRoute: AuthenticatedAdminServicesRoute,
@@ -701,6 +744,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ApiCopilotRoute: ApiCopilotRoute,
   ApiPublicSchedulerTickRoute: ApiPublicSchedulerTickRoute,
+  ApiPublicTelegramPaymentRoute: ApiPublicTelegramPaymentRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

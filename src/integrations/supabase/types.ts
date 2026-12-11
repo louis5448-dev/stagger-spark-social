@@ -315,6 +315,40 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_deposits: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          user_id: string
+          utr: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id: string
+          utr: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id?: string
+          utr?: string
+        }
+        Relationships: []
+      }
       pro_bundles: {
         Row: {
           created_at: string
@@ -906,7 +940,15 @@ export type Database = {
         Returns: number
       }
       refund_task_unsent: { Args: { _task_id: string }; Returns: number }
+      review_payment_deposit: {
+        Args: { _actor_id: string; _approve: boolean; _id: string }
+        Returns: string
+      }
       service_engagement: { Args: { _name: string }; Returns: string }
+      submit_payment_deposit: {
+        Args: { _amount: number; _user_id: string; _utr: string }
+        Returns: string
+      }
       wallet_apply: {
         Args: {
           _actor_id?: string
