@@ -6,6 +6,7 @@ import { CURVES, METRICS } from "./curves";
 import { STUDIO_CURVES, STUDIO_METRICS, TYPICAL_RATIO } from "./order-plan";
 import { CUSTOMER_PLATFORMS, CUSTOMER_PLATFORM_IDS } from "./platforms";
 import { buildPlan, readStoredParts, type CatalogService, type CopilotPlan, type StoredPart } from "./copilot-plan";
+import { proCopilotContext, PRO_COPILOT_RULES } from "./pro-copilot";
 
 type Db = ReturnType<typeof createClient<Database>>;
 
@@ -177,11 +178,26 @@ export async function runCopilot(p: {
   const { error: threadError } = await db.from("copilot_threads").update(patch).eq("id", threadId);
   if (threadError) console.error("Could not update copilot thread", threadError.message);
 
+  const { data: membership, error: membershipError } = await db.from("user_wallets")
+    .select("is_pro,is_suspended").eq("user_id", userId).maybeSingle();
+  if (membershipError) throw new Error("Could not verify membership. Please try again.");
+  if (membership?.is_suspended) throw new Error("This account is suspended.");
+  const isPro = membership?.is_pro === true;
+  let instructions = INSTRUCTIONS;
+  if (isPro) {
+    const [panels, services, bundles] = await Promise.all([
+      db.from("panels").select("id,name,currency,balance,status").eq("user_id", userId).eq("pro_owned", true).order("id").limit(10),
+      db.from("panel_services").select("id,panel_id,name,rate,min_qty,max_qty,type").eq("user_id", userId).eq("pro_owned", true).order("rate").order("id").limit(80),
+      db.from("pro_bundles").select("name,platform,items").eq("user_id", userId).order("updated_at", { ascending: false }).limit(30),
+    ]);
+    if (panels.error || services.error || bundles.error) throw new Error("Could not load your Pro workspace. Please try again.");
+    instructions += `\n\n${PRO_COPILOT_RULES}\n<pro_workspace_data>\n${proCopilotContext(panels.data, services.data, bundles.data)}\n</pro_workspace_data>`;
+  }
   const stream = await streamResponse({
     model: "openai/gpt-6.1-sol",
-    instructions: INSTRUCTIONS,
+    instructions,
     input: [...history, { role: "user", content: text }],
-    tools: [TOOL],
+    tools: isPro ? [] : [TOOL],
     reasoning: { effort: "low" },
   });
   let reply = "";

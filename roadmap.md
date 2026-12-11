@@ -1,4 +1,9 @@
 # Current build
+- [x] Embed the existing optional Apify preview and verified baseline in Pro New order.
+- [x] Give verified Pro members owner-scoped provider and saved-bundle Copilot guidance without retail checkout tools.
+- [x] Restore and verify the managed every-minute scheduler (active job 1); unauthenticated calls return 401.
+- [x] Verify remaining Pro changes: 101 tests pass, lint clean, preview build OK, signed-out Pro access redirects to sign-in without runtime errors.
+- [ ] Live signed-in Pro provider/bundle/order/Apify/Copilot check: blocked by fresh remix with zero users, Pro memberships and connected panels; do not create the first admin as a test account.
 - [x] Dashboard category cards filter matching orders, with All and separate cancelled/attention categories.
 - [x] Apify New Order preview controls, visible loading, bounded faster polling and fresh cockpit tracking; Integrations unchanged.
 - [x] Automatic persisted FX rates, INR admin costs/balances and correctly converted markup; preserve wallet/order history.

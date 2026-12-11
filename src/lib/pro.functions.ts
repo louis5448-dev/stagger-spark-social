@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { METRIC_IDS } from "./curves";
 import { MAX_RUNS, STUDIO_CURVES } from "./order-plan";
 import { bundleItemsSchema } from "./pro";
+import { reelLink, reelSnapshotSchema, verifiedBaseline } from "./reel-telemetry";
 
 type Ctx = { userId: string };
 
@@ -243,6 +244,14 @@ export const placeProOrder = createServerFn({ method: "POST" })
       const backups = item.backupIds.filter((id) => services.some((s) => s.id === id));
       return { ...l, svc, backups, total: l.runs.reduce((a, r) => a + r.quantity, 0) };
     });
+    let baseline = null;
+    const canonical = reelLink(data.link);
+    if (canonical) {
+      const { data: preview } = await admin.from("reel_preflights").select("snapshot")
+        .eq("user_id", userId).eq("link", canonical).eq("status", "ready").maybeSingle();
+      const parsed = reelSnapshotSchema.safeParse(preview?.snapshot);
+      baseline = verifiedBaseline(parsed.success ? parsed.data : null, data.link, Date.now());
+    }
     const startMs = Math.ceil((Date.now() + 60000) / 60000) * 60000;
     const { data: task, error } = await admin
       .from("tasks")
@@ -258,7 +267,10 @@ export const placeProOrder = createServerFn({ method: "POST" })
         source: "pro",
         price: null,
         plan_source: "pro",
-        telemetry_source: "provider",
+        initial_views: baseline?.views ?? null,
+        initial_likes: baseline?.likes ?? null,
+        initial_count_at: baseline?.observedAt ?? null,
+        telemetry_source: baseline ? "apify" : "provider",
       })
       .select("id")
       .single();

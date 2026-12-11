@@ -27,9 +27,9 @@ export function ProSidebarEntry() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button type="button" className="pro-entry mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold">
+        <Button type="button" variant="ghost" className="pro-entry mt-2 flex w-full justify-start gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold">
           <Zap className="size-4 shrink-0" /> Upgrade to Pro
-        </button>
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>

@@ -8,7 +8,7 @@ import { reelLink, type ReelSnapshot } from "@/lib/reel-telemetry";
 import { fmtNum } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
-export function ReelPreflight({ link, onSnapshot }: { link: string; onSnapshot: (snapshot: ReelSnapshot | null) => void }) {
+export function ReelPreflight({ link, onSnapshot }: { link: string; onSnapshot?: (snapshot: ReelSnapshot | null) => void }) {
   const canonical = reelLink(link);
   const [requested, setRequested] = useState<{ link: string; started: number; refresh: boolean } | null>(null);
   const now = useNow(1000);
@@ -28,7 +28,7 @@ export function ReelPreflight({ link, onSnapshot }: { link: string; onSnapshot: 
     refetchIntervalInBackground: false,
   });
   const snapshot = active ? result.data?.snapshot ?? null : null;
-  useEffect(() => onSnapshot(snapshot), [snapshot, onSnapshot]);
+  useEffect(() => onSnapshot?.(snapshot), [snapshot, onSnapshot]);
   if (!canonical) return null;
   const busy = active && elapsed < 180 && (result.isFetching || result.data?.status === "pending");
   const disconnected = connection.data?.connected === false || result.data?.status === "disconnected";

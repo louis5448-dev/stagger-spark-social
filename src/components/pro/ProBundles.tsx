@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { deleteProBundle, saveProBundle } from "@/lib/pro.functions";
-import { proKeys, useProBundles, useProServices } from "@/hooks/use-pro";
+import { proKeys, useProBundles, useProServices, useProPanels } from "@/hooks/use-pro";
 import { METRICS, type MetricId } from "@/lib/curves";
 import type { BundleItem } from "@/lib/pro";
+import { CUSTOMER_PLATFORMS, detectPlatform } from "@/lib/platforms";
 
 export const BUNDLE_METRICS = ["views", "likes", "comments", "shares", "saves", "reposts"] as const satisfies readonly MetricId[];
 const WORD: Record<(typeof BUNDLE_METRICS)[number], RegExp> = { views: /view|play/i, likes: /like/i, comments: /comment/i, shares: /share/i, saves: /save/i, reposts: /repost/i };
@@ -20,7 +21,11 @@ export function ProBundles() {
   const qc = useQueryClient();
   const { data: services = [] } = useProServices();
   const { data: bundles = [] } = useProBundles();
+  const { data: panels = [] } = useProPanels();
   const [name, setName] = useState("");
+  const [panelId, setPanelId] = useState("");
+  const [platform, setPlatform] = useState("instagram");
+  const [search, setSearch] = useState("");
   const [slots, setSlots] = useState(empty);
   const save = useServerFn(saveProBundle), del = useServerFn(deleteProBundle);
   const items: BundleItem[] = BUNDLE_METRICS.flatMap((m) => {
@@ -29,7 +34,7 @@ export function ProBundles() {
     return [{ metric: m, serviceId: s.serviceId, backupIds: [s.b1, s.b2].filter((id) => id && id !== s.serviceId) }];
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: proKeys.bundles });
-  const saveM = useMutation({ mutationFn: () => save({ data: { name, platform: "instagram", items } }), onSuccess: () => { toast.success("Bundle saved"); setName(""); setSlots(empty()); refresh(); }, onError: (e) => toast.error(e.message) });
+  const saveM = useMutation({ mutationFn: () => save({ data: { name, platform, items } }), onSuccess: () => { toast.success("Bundle saved"); setName(""); setSlots(empty()); refresh(); }, onError: (e) => toast.error(e.message) });
   const delM = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: refresh, onError: (e) => toast.error(e.message) });
   const label = (id: string) => services.find((s) => s.id === id)?.name ?? "Missing service";
   if (!services.length) return <p className="text-sm text-muted-foreground">Connect a panel in the API tab first; its services appear here.</p>;
@@ -37,9 +42,13 @@ export function ProBundles() {
     <div className="space-y-5">
       <div className="glass-surface space-y-4 p-4">
         <div><Label htmlFor="bn">Bundle name</Label><Input id="bn" value={name} onChange={(e) => setName(e.target.value)} placeholder="Reel boost" /></div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div><Label htmlFor="bpanel">Panel filter</Label><select id="bpanel" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={panelId} onChange={(e) => setPanelId(e.target.value)}><option value="">All my panels</option>{panels.map((panel) => <option key={panel.id} value={panel.id}>{panel.name}</option>)}</select></div>
+          <div><Label htmlFor="bplatform">Platform</Label><select id="bplatform" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={platform} onChange={(e) => { setPlatform(e.target.value); setSlots(empty()); }}>{CUSTOMER_PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+          <div><Label htmlFor="bsearch">Find service</Label><Input id="bsearch" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Service name or ID" /></div>
+        </div>
         {BUNDLE_METRICS.map((m) => {
-          const match = services.filter((s) => WORD[m].test(`${s.name} ${s.type ?? ""}`));
-          const list = match.length ? match : services;
+          const list = services.filter((s) => (!panelId || s.panel_id === panelId) && detectPlatform(s.name).id === platform && WORD[m].test(`${s.name} ${s.type ?? ""}`) && `${s.name} ${s.service_id}`.toLowerCase().includes(search.toLowerCase()));
           const s = slots[m] ?? { serviceId: "", b1: "", b2: "" };
           const pick = (k: keyof Slot, v: string) => setSlots({ ...slots, [m]: { ...s, [k]: v } });
           return (
@@ -48,7 +57,7 @@ export function ProBundles() {
               {(["serviceId", "b1", "b2"] as const).map((k) => (
                 <select key={k} aria-label={`${METRICS[m].label} ${k === "serviceId" ? "service" : k === "b1" ? "backup 1" : "backup 2"}`} className="h-9 rounded-md border bg-background px-2 text-sm" value={s[k]} disabled={k !== "serviceId" && !s.serviceId} onChange={(e) => pick(k, e.target.value)}>
                   <option value="">{k === "serviceId" ? "Not in bundle" : k === "b1" ? "Backup 1 (optional)" : "Backup 2 (optional)"}</option>
-                  {list.slice(0, 400).map((x) => <option key={x.id} value={x.id}>#{x.service_id} · {x.name} · {x.rate}/1k</option>)}
+                  {[...list.slice(0, 400), ...services.filter((x) => x.id === s[k] && !list.slice(0, 400).some((v) => v.id === x.id))].map((x) => <option key={x.id} value={x.id}>#{x.service_id} · {panels.find((p) => p.id === x.panel_id)?.name} · {x.name} · {x.rate} {panels.find((p) => p.id === x.panel_id)?.currency ?? ""}/1k</option>)}
                 </select>
               ))}
             </div>

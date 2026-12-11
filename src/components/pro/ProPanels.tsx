@@ -34,7 +34,12 @@ export function ProPanels() {
   const [form, setForm] = useState({ name: "", apiUrl: "", apiKey: "" });
   const add = useServerFn(addProPanel), sync = useServerFn(syncProPanel), bal = useServerFn(refreshProBalance), del = useServerFn(deleteProPanel);
   const refresh = () => { void qc.invalidateQueries({ queryKey: proKeys.panels }); void qc.invalidateQueries({ queryKey: proKeys.services }); };
-  const addM = useMutation({ mutationFn: () => add({ data: form }), onSuccess: () => { toast.success("Panel connected and services synced"); setForm({ name: "", apiUrl: "", apiKey: "" }); refresh(); }, onError: onErr });
+  const addM = useMutation({ mutationFn: async () => {
+    const result = await add({ data: form });
+    refresh();
+    if (!result.ok) throw new Error(result.error);
+    return result;
+  }, onSuccess: () => { toast.success("Panel connected and services synced"); setForm({ name: "", apiUrl: "", apiKey: "" }); refresh(); }, onError: onErr });
   const act = useMutation({
     mutationFn: async (v: { kind: "sync" | "balance" | "delete"; panelId: string }) => {
       const d = { data: { panelId: v.panelId } };
@@ -57,7 +62,7 @@ export function ProPanels() {
         {data.map((p) => (
           <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
             <div className="min-w-0"><p className="truncate font-semibold">{p.name}</p><p className="truncate text-xs text-muted-foreground">{p.api_url} · key ••••{p.key_last4} · {p.service_count ?? 0} services</p>{p.last_error && <p className="text-xs text-destructive">{p.last_error}</p>}</div>
-            <div className="flex shrink-0 gap-1">
+            <div className="flex shrink-0 flex-wrap justify-end gap-1">
               <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ kind: "balance", panelId: p.id })}><Wallet /> Balance</Button>
               <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ kind: "sync", panelId: p.id })}><RefreshCw /> Sync</Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Remove ${p.name}`} disabled={act.isPending} onClick={() => act.mutate({ kind: "delete", panelId: p.id })}><Trash2 /></Button>

@@ -7,6 +7,7 @@ import { ProBadge, ProSidebarEntry } from "@/components/pro/ProUpgrade";
 import { ProBalances, ProPanels } from "@/components/pro/ProPanels";
 import { ProBundles } from "@/components/pro/ProBundles";
 import { ProOrder } from "@/components/pro/ProOrder";
+import { ProApifyStatus } from "@/components/pro/ProApifyStatus";
 
 const DESC = "Connect your own SMM panels, save service bundles and run paced orders at your panel's price.";
 export const Route = createFileRoute("/_authenticated/pro")({
@@ -33,10 +34,10 @@ function ProPage() {
         <Button variant="outline" asChild><Link to="/copilot">Ask Pro Copilot</Link></Button>
       </header>
       <Tabs defaultValue="dashboard">
-        <TabsList><TabsTrigger value="dashboard">Dashboard</TabsTrigger><TabsTrigger value="order">New order</TabsTrigger><TabsTrigger value="api">API</TabsTrigger><TabsTrigger value="bundles">Bundles</TabsTrigger></TabsList>
-        <TabsContent value="dashboard" className="mt-5 space-y-4"><h2 className="font-semibold">Panel balances</h2><ProBalances /><p className="text-xs text-muted-foreground">Reel previews use your Apify connection from <Link to="/integrations" className="text-primary underline">Integrations</Link>.</p></TabsContent>
+        <TabsList className="max-w-full overflow-x-auto"><TabsTrigger value="dashboard">Dashboard</TabsTrigger><TabsTrigger value="order">New order</TabsTrigger><TabsTrigger value="api">API</TabsTrigger><TabsTrigger value="bundles">Bundles</TabsTrigger></TabsList>
+        <TabsContent value="dashboard" className="mt-5 space-y-4"><h2 className="font-semibold">Panel balances</h2><ProBalances /><ProApifyStatus /></TabsContent>
         <TabsContent value="order" className="mt-5"><ProOrder /></TabsContent>
-        <TabsContent value="api" className="mt-5"><ProPanels /></TabsContent>
+        <TabsContent value="api" className="mt-5 space-y-4"><ProPanels /><ProApifyStatus /></TabsContent>
         <TabsContent value="bundles" className="mt-5"><ProBundles /></TabsContent>
       </Tabs>
     </div>

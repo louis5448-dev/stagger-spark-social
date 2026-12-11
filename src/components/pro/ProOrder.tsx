@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { placeProOrder } from "@/lib/pro.functions";
-import { useProBundles, useProServices } from "@/hooks/use-pro";
+import { useProBundles, useProServices, useProPanels } from "@/hooks/use-pro";
 import { CURVES, METRICS } from "@/lib/curves";
 import { STUDIO_CURVES, autoRuns } from "@/lib/order-plan";
 import { detectPlatform } from "@/lib/platforms";
 import { providerCost } from "@/lib/pro";
+import { ReelPreflight } from "@/components/order/ReelPreflight";
+import { useCurrency } from "@/hooks/use-currency";
 
 const nowMs = () => Date.now();
 
@@ -20,6 +22,8 @@ export function ProOrder() {
   const navigate = useNavigate();
   const { data: bundles = [] } = useProBundles();
   const { data: services = [] } = useProServices();
+  const { data: panels = [] } = useProPanels();
+  const { convert } = useCurrency();
   const [bundleId, setBundleId] = useState("");
   const [link, setLink] = useState("");
   const [hours, setHours] = useState(6);
@@ -29,7 +33,12 @@ export function ProOrder() {
   const linkOk = URL.canParse(link) && /^https?:/.test(link);
   const platform = linkOk ? detectPlatform(link) : null;
   const lines = (bundle?.items ?? []).map((i) => ({ item: i, svc: services.find((s) => s.id === i.serviceId), total: qty[i.metric] ?? 0 }));
-  const total = lines.reduce((a, l) => a + (l.svc ? providerCost(l.total, l.svc.rate) : 0), 0);
+  const costs = panels.flatMap((panel) => {
+    const selected = lines.filter((line) => line.svc?.panel_id === panel.id && line.total > 0);
+    return selected.length ? [{ panel, amount: selected.reduce((sum, line) => sum + (line.svc ? providerCost(line.total, line.svc.rate) : 0), 0) }] : [];
+  });
+  const inrCosts = costs.map((cost) => convert(cost.amount, cost.panel.currency));
+  const totalInr = inrCosts.every((cost) => cost !== null) ? inrCosts.reduce<number>((sum, cost) => sum + (cost ?? 0), 0) : null;
   const place = useServerFn(placeProOrder);
   const m = useMutation({
     mutationFn: () => {
@@ -57,6 +66,7 @@ export function ProOrder() {
         <Input id="pl" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.instagram.com/reel/…" />
         {link && <p className={`mt-1 flex items-center gap-1 text-xs ${linkOk ? "text-emerald-500" : "text-destructive"}`}>{linkOk ? <CheckCircle2 className="size-3.5" /> : <AlertTriangle className="size-3.5" />}{linkOk ? `${platform?.name ?? "Link"} detected` : "Enter a full link starting with https://"}</p>}
       </div>
+      {platform?.id === "instagram" && <ReelPreflight link={link} />}
       <div className="grid gap-3 md:grid-cols-3">
         <div><Label htmlFor="pb">Bundle</Label><select id="pb" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={bundleId} onChange={(e) => setBundleId(e.target.value)}><option value="">Choose a bundle</option>{bundles.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
         <div><Label htmlFor="pc">Pacing</Label><select id="pc" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={curve} onChange={(e) => { const c = STUDIO_CURVES.find((x) => x === e.target.value); if (c) setCurve(c); }}>{STUDIO_CURVES.map((c) => <option key={c} value={c}>{CURVES[c].label}</option>)}</select></div>
@@ -69,8 +79,10 @@ export function ProOrder() {
           <p className="num text-xs text-muted-foreground">{l.svc ? providerCost(l.total, l.svc.rate) : "—"}</p>
         </div>
       ))}
-      <div className="flex items-center justify-between border-t pt-3">
-        <p className="text-sm">Estimated panel cost: <span className="num font-bold">{total.toFixed(4)}</span> <span className="text-xs text-muted-foreground">(charged by your own panel, not your Staggerly wallet)</span></p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+        <div className="text-sm"><p>Estimated panel cost: <span className="num font-bold">{totalInr === null ? "INR rate unavailable" : `₹${totalInr.toFixed(2)}`}</span></p>
+          {costs.map(({ panel, amount }) => <p key={panel.id} className="text-xs text-muted-foreground">{panel.name}: {amount.toFixed(4)} {panel.currency ?? "currency unavailable"}</p>)}
+          <p className="text-xs text-muted-foreground">Charged by your own panels, not your Staggerly wallet. Backups may have different provider rates.</p></div>
         <Button disabled={!bundle || !linkOk || m.isPending} onClick={() => m.mutate()}><Rocket /> {m.isPending ? "Starting…" : "Start order"}</Button>
       </div>
     </div>
