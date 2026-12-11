@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { depositSchema, reviewSchema } from "./payments";
+import { depositSchema, reviewSchema, TELEGRAM_ADMIN_ID } from "./payments";
 import { z } from "zod";
 async function checkAdmin(client: typeof import("@/integrations/supabase/client").supabase, userId: string) {
  const { data, error } = await client.rpc("has_role", { _user_id: userId, _role: "admin" });
@@ -33,6 +33,6 @@ export const setupPaymentBot = createServerFn({ method: "POST" }).middleware([re
  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Use your public HTTPS site address");
  const { telegramCall, webhookSecret } = await import("./payments.server");
  await telegramCall("setWebhook", { url: `${url.origin}/api/public/telegram/payment`, secret_token: webhookSecret(), allowed_updates: ["callback_query"] });
- await telegramCall("sendMessage", { chat_id: 8535088861, text: "Staggerly payment alerts connected. Verify funds in your bank before approving a request." });
+ await telegramCall("sendMessage", { chat_id: TELEGRAM_ADMIN_ID, text: "Staggerly payment alerts connected. Verify funds in your bank before approving a request." });
  return { ok: true };
 });
