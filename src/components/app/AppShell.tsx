@@ -19,6 +19,7 @@ import {
   Cable,
 } from "lucide-react";
 import { WalletPill } from "./WalletPill";
+import { ProSidebarEntry } from "@/components/pro/ProUpgrade";
 import { Logo } from "./Logo";
 import { OpticalAtmosphere } from "./OpticalAtmosphere";
 import { supabase } from "@/integrations/supabase/client";
@@ -136,6 +137,7 @@ export function AppShell({ children, email }: { children: ReactNode; email: stri
           </Button>
         </div>
         <WalletPill />
+        <ProSidebarEntry />
         <nav className="mt-3 flex gap-1 overflow-x-auto md:mt-4 md:flex-col">
           {NAV.map(({ to, label, icon: Icon }) => (
             <Link

@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { copilotThreadsOptions } from "@/lib/copilot-chat";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { ProBadge } from "@/components/pro/ProUpgrade";
+import { useWallet } from "@/hooks/use-data";
 
 export const Route = createFileRoute("/_authenticated/copilot")({
   loader: ({ context }) => context.queryClient.ensureQueryData(copilotThreadsOptions),
@@ -19,6 +21,7 @@ function CopilotLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [show, setShow] = useState(false);
   const [motion, setMotion] = useState(true);
+  const { data: wallet } = useWallet();
   const del = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("copilot_threads").delete().eq("id", id);
@@ -32,7 +35,7 @@ function CopilotLayout() {
     <div className="copilot-studio relative isolate flex min-h-[700px] flex-col md:h-dvh md:min-h-0" data-motion={motion ? "on" : "off"}>
       <div className="copilot-atmosphere" aria-hidden="true"><span /><span /><span /></div>
       <header className="copilot-header relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3"><Button variant="ghost" size="icon" title={show ? "Hide chats" : "Show chats"} aria-label={show ? "Hide chats" : "Show chats"} onClick={() => setShow(!show)} className="lg:hidden">{show ? <PanelLeftClose /> : <PanelLeftOpen />}</Button><div><p className="text-sm font-semibold">Staggerly AI Copilot</p><p className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground"><span className="copilot-live-dot" /> Growth, with intention</p></div></div>
+        <div className="flex min-w-0 items-center gap-3"><Button variant="ghost" size="icon" title={show ? "Hide chats" : "Show chats"} aria-label={show ? "Hide chats" : "Show chats"} onClick={() => setShow(!show)} className="lg:hidden">{show ? <PanelLeftClose /> : <PanelLeftOpen />}</Button><div><p className="flex items-center gap-2 text-sm font-semibold">Staggerly AI Copilot{wallet?.pro && <ProBadge />}</p><p className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground"><span className="copilot-live-dot" /> Growth, with intention</p></div></div>
         <div className="flex shrink-0 items-center gap-1.5"><Button variant="ghost" size="icon-sm" aria-label={motion ? "Pause visual effects" : "Play visual effects"} title={motion ? "Pause visual effects" : "Play visual effects"} onClick={() => setMotion(!motion)}>{motion ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}</Button><Button variant="outline" size="sm" asChild><Link to="/copilot" onClick={() => setShow(false)}><Plus /> New chat</Link></Button></div>
       </header>
       <div className="relative z-10 flex min-h-0 flex-1 flex-col lg:flex-row">
