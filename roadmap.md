@@ -1,4 +1,7 @@
 # Current build
+- [ ] Affiliate attribution, first-five approved deposit commissions, and secure earnings accounting.
+- [ ] Customer referral dashboard and ₹200 withdrawal requests; admin referral and payout visibility.
+- [ ] Verify affiliate rules, signed-in screens, lint and review, then save changes.
 - [x] Restore the missing shared logo using a current-project asset, preserving existing effects.
 - [x] QR deposits and admin/Telegram approval: existing UPI ID approved; signed-in submission, rejection and customer read-back verified; webhook registered and rejects unsigned requests; 109 tests and lint pass.
 - [ ] Real paid deposit approval from Telegram: needs owner's bank-verified payment and callback tap; no simulated wallet credit was added.

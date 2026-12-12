@@ -8,6 +8,20 @@
       "when": 1796997942274,
       "tag": "0000_manual_payment_deposits",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797066357506,
+      "tag": "0001_affiliate_referrals_earnings_withdrawals",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797066413389,
+      "tag": "0002_affiliate_idempotent_earnings_requests",
+      "breakpoints": true
     }
   ]
 }

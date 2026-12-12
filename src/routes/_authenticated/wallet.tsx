@@ -5,7 +5,7 @@ import { useWallet, useWalletTransactions } from "@/hooks/use-data";
 import { fmtMoney } from "@/lib/money";
 import { fmtTime } from "@/lib/format";
 
-const KIND: Record<string, string> = { order: "Order", refund: "Refund", adjustment: "Adjustment", deposit: "Deposit" };
+const KIND: Record<string, string> = { order: "Order", refund: "Refund", adjustment: "Adjustment", deposit: "Deposit", affiliate: "Affiliate earnings" };
 
 export const Route = createFileRoute("/_authenticated/wallet")({
   loader: ({ context }) => context.queryClient.ensureQueryData(depositsOptions),

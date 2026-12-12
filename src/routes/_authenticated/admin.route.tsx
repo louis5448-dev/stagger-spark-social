@@ -10,6 +10,7 @@ const ADMIN_NAV = [
   { to: "/admin/orders", label: "Orders", icon: ListOrdered },
   { to: "/admin/customers", label: "Customers", icon: Users },
   { to: "/admin/deposits", label: "Deposits", icon: ListOrdered },
+  { to: "/admin/affiliates", label: "Affiliates & payouts", icon: Users },
   { to: "/admin/settings", label: "Settings", icon: Settings2 },
 ] as const;
 

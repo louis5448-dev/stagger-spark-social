@@ -57,6 +57,216 @@ export type Database = {
         }
         Relationships: []
       }
+      affiliate_accounts: {
+        Row: {
+          available: number
+          code: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          available?: number
+          code?: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          available?: number
+          code?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      affiliate_commissions: {
+        Row: {
+          amount: number
+          created_at: string
+          deposit_amount: number
+          deposit_id: string
+          deposit_number: number
+          id: string
+          referrer_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          deposit_amount: number
+          deposit_id: string
+          deposit_number: number
+          id?: string
+          referrer_id: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          deposit_amount?: number
+          deposit_id?: string
+          deposit_number?: number
+          id?: string
+          referrer_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_commissions_deposit_id_fkey"
+            columns: ["deposit_id"]
+            isOneToOne: true
+            referencedRelation: "payment_deposits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_commissions_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_accounts"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      affiliate_referrals: {
+        Row: {
+          approved_count: number
+          commission_total: number
+          created_at: string
+          deposit_total: number
+          referrer_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_count?: number
+          commission_total?: number
+          created_at?: string
+          deposit_total?: number
+          referrer_id: string
+          user_id: string
+        }
+        Update: {
+          approved_count?: number
+          commission_total?: number
+          created_at?: string
+          deposit_total?: number
+          referrer_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_referrals_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_accounts"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      affiliate_requests: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          result_id: string | null
+          upi_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id: string
+          result_id?: string | null
+          upi_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          result_id?: string | null
+          upi_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      affiliate_transfers: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_transfers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_accounts"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      affiliate_withdrawals: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          payout_reference: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          upi_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          payout_reference?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          upi_id: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          payout_reference?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          upi_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_withdrawals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_accounts"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       copilot_messages: {
         Row: {
           created_at: string
@@ -888,6 +1098,23 @@ export type Database = {
       admin_set_service_pool: {
         Args: { _actor_id: string; _members: string[]; _retail_id: string }
         Returns: undefined
+      }
+      affiliate_claim: { Args: { _code: string }; Returns: boolean }
+      affiliate_dashboard: {
+        Args: { _admin?: boolean; _page?: number }
+        Returns: Json
+      }
+      affiliate_move: {
+        Args: { _amount: number; _upi?: string }
+        Returns: string
+      }
+      affiliate_move_request: {
+        Args: { _amount: number; _request: string; _upi?: string }
+        Returns: string
+      }
+      affiliate_review: {
+        Args: { _id: string; _paid: boolean; _reference?: string }
+        Returns: string
       }
       claim_due_runs: {
         Args: { lookahead_seconds: number; max_rows: number }

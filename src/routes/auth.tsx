@@ -9,9 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/app/Logo";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { OpticalAtmosphere } from "@/components/app/OpticalAtmosphere";
+import { REFERRAL_STORAGE, referralCode } from "@/lib/affiliate";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: { mode?: string }): { mode?: "signup" } => search.mode === "signup" ? { mode: "signup" } : {},
+  validateSearch: (search: { mode?: string; ref?: string }): { mode?: "signup"; ref?: string } => {
+    const ref = referralCode.safeParse(search.ref);
+    return { ...(search.mode === "signup" || ref.success ? { mode: "signup" } : {}), ...(ref.success ? { ref: ref.data } : {}) };
+  },
   head: () => ({ meta: [
     { title: "Sign in — Staggerly" }, { name: "description", content: "Sign in to plan and run your drip-feed schedules." },
     { property: "og:title", content: "Sign in — Staggerly" }, { property: "og:description", content: "Sign in to plan and run your drip-feed schedules." },
@@ -36,6 +40,10 @@ function AuthPage() {
   const [sent, setSent] = useState<string | null>(null);
 
   useEffect(() => {
+    if (search.ref) localStorage.setItem(REFERRAL_STORAGE, search.ref);
+  }, [search.ref]);
+
+  useEffect(() => {
     void supabase.auth.getUser().then(({ data }) => { if (data.user) void navigate({ to: "/dashboard", replace: true }); });
   }, [navigate]);
 
@@ -48,7 +56,8 @@ function AuthPage() {
         if (error) throw error;
         void navigate({ to: "/dashboard", replace: true });
       } else if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/dashboard" } });
+        const ref = referralCode.safeParse(localStorage.getItem(REFERRAL_STORAGE));
+        const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/dashboard", ...(ref.success ? { data: { referral_code: ref.data } } : {}) } });
         if (error) throw error;
         if (data.session) void navigate({ to: "/dashboard", replace: true });
         else setSent(`We sent a confirmation link to ${email}. Open it to finish creating your account.`);

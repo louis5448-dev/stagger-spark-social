@@ -17,6 +17,7 @@ import {
   Sparkles,
   LifeBuoy,
   Cable,
+  Users,
 } from "lucide-react";
 import { WalletPill } from "./WalletPill";
 import { ProSidebarEntry } from "@/components/pro/ProUpgrade";
@@ -29,6 +30,7 @@ import { ago } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useAdmin } from "@/hooks/use-admin";
+import { ReferralClaim } from "./ReferralClaim";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -37,6 +39,7 @@ const NAV = [
   { to: "/integrations", label: "Integrations", icon: Cable },
   { to: "/tasks", label: "Orders", icon: ListChecks },
   { to: "/wallet", label: "Wallet", icon: Wallet },
+  { to: "/affiliates", label: "Affiliates", icon: Users },
   { to: "/services", label: "Services", icon: Boxes },
   { to: "/logs", label: "Logs", icon: ScrollText },
   { to: "/settings", label: "Settings", icon: Settings },
@@ -120,6 +123,7 @@ export function AppShell({ children, email }: { children: ReactNode; email: stri
       )}
     >
       {adminPage && <OpticalAtmosphere />}
+      <ReferralClaim />
       <aside className="sticky top-0 z-20 flex shrink-0 flex-col border-b border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-primary backdrop-blur-xl md:h-screen md:w-[220px] md:border-r md:border-b-0 md:py-6">
         <div className="flex items-center justify-between">
           <Link to="/dashboard" className="px-2">
