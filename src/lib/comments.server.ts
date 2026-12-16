@@ -1,7 +1,7 @@
-import { streamResponse } from "@lovable.dev/ai-gateway";
+import { streamAiResponse } from "./ai.server";
 import { z } from "zod";
 export async function draftComments(caption: string, count: number, language: string) {
-  const stream = await streamResponse({
+  const stream = await streamAiResponse({
     model: "openai/gpt-6-astra",
     input: [
       {

@@ -5,8 +5,23 @@ import { AppShell } from "@/components/app/AppShell";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/auth" });
+    const queryParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const oauthError =
+      queryParams.get("error_description") ??
+      hashParams.get("error_description") ??
+      queryParams.get("error") ??
+      hashParams.get("error");
+    if (oauthError) {
+      throw redirect({ to: "/auth", search: { oauthError } });
+    }
+
+    // Wait for Supabase initialization (including OAuth ?code= / #access_token= exchange) before checking user.
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) throw redirect({ to: "/auth" });
+
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) throw redirect({ to: "/auth" });
     return { user: data.user };
   },
   component: Layout,

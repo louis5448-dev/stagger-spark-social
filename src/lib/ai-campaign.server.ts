@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { streamResponse } from "@lovable.dev/ai-gateway";
+import { streamAiResponse } from "./ai.server";
 import { CURVES, type CurveId, type MetricId } from "./curves";
 import { STUDIO_CURVES, TYPICAL_RATIO } from "./order-plan";
 
@@ -20,7 +20,7 @@ Requested: ${lines.map((l) => `${l.metric} ${l.total} (each run between ${l.min}
 Usual engagement as % of views: ${Object.entries(TYPICAL_RATIO).map(([k, v]) => `${k} ${v[0]}-${v[2]}`).join(", ")}.
 Pick the one curve that fits best. For every requested metric return how many runs to split it into (more runs for longer durations, never so many that a run falls under its minimum) and a quantity. Keep the views quantity as requested; set the other quantities to a believable share of views for this platform. Add one plain sentence explaining the plan. Return JSON.`;
   try {
-    const stream = await streamResponse({
+    const stream = await streamAiResponse({
       model: "openai/gpt-6-astra",
       input: [{ role: "user", content: prompt }],
       text: {

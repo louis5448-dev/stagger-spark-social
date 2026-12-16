@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { streamResponse, GatewayError } from "@lovable.dev/ai-gateway";
+import { GatewayError } from "@lovable.dev/ai-gateway";
+import { isAiQuotaError, isAiRateLimitError, streamAiResponse } from "./ai.server";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { CURVES, METRICS } from "./curves";
@@ -140,10 +141,16 @@ const describePlan = (p: CopilotPlan) =>
   `[Plan cards were shown: ${p.platform}, ${p.hours}h, link ${p.link || "none"}. ${p.tiers.map((t) => `${t.label}: ${t.lines.map((l) => `${l.quantity} ${METRICS[l.metric].label.toLowerCase()}`).join(" + ")}`).join("; ")}${p.missing.length ? `. Not available yet: ${p.missing.join(", ")}` : ""}]`;
 
 export function safeError(e: unknown) {
+  if (isAiQuotaError(e)) {
+    if (e instanceof GatewayError) console.error("Copilot gateway error", e.code, e.httpStatus, e.ids);
+    return "The AI Copilot is paused because AI usage has run out. Please try again later.";
+  }
+  if (isAiRateLimitError(e)) {
+    if (e instanceof GatewayError) console.error("Copilot gateway error", e.code, e.httpStatus, e.ids);
+    return "The AI Copilot is busy right now. Please try again in a minute.";
+  }
   if (e instanceof GatewayError) {
     console.error("Copilot gateway error", e.code, e.httpStatus, e.ids);
-    if (e.httpStatus === 402) return "The AI Copilot is paused because AI usage has run out. Please try again later.";
-    if (e.httpStatus === 429) return "The AI Copilot is busy right now. Please try again in a minute.";
   } else console.error("Copilot failed", e);
   return "The AI Copilot could not answer just now. Please try again.";
 }
@@ -193,7 +200,7 @@ export async function runCopilot(p: {
     if (panels.error || services.error || bundles.error) throw new Error("Could not load your Pro workspace. Please try again.");
     instructions += `\n\n${PRO_COPILOT_RULES}\n<pro_workspace_data>\n${proCopilotContext(panels.data, services.data, bundles.data)}\n</pro_workspace_data>`;
   }
-  const stream = await streamResponse({
+  const stream = await streamAiResponse({
     model: "openai/gpt-6.1-sol",
     instructions,
     input: [...history, { role: "user", content: text }],

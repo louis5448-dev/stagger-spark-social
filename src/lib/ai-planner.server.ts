@@ -1,5 +1,5 @@
 import { isRecord } from "./guards";
-import { streamResponse } from "@lovable.dev/ai-gateway";
+import { streamAiResponse } from "./ai.server";
 import { CURVES, type CurveId, type LayerId } from "./curves";
 
 export type AiShape = { shape: number[]; note: string };
@@ -11,7 +11,7 @@ Curve: ${CURVES[curve].label} — ${CURVES[curve].desc}. Optional layers: ${laye
 Duration: ${Math.round(durationMin / 60)} hours. Metrics: ${metrics.map((m) => `${m.metric} ${m.total} in ${m.runs} runs`).join("; ")}.
 Return 12 intensity multipliers (one per equal time segment, between 0.5 and 1.6) that keep the curve's overall shape but add natural irregularity: small lulls, uneven bursts, no repeating pattern. Also return a one-sentence note describing the pacing in plain words. Return JSON.`;
   try {
-    const stream = await streamResponse({
+    const stream = await streamAiResponse({
       model: "openai/gpt-6-astra",
       input: [{ role: "user", content: prompt }],
       text: {

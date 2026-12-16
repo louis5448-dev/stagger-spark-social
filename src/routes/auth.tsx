@@ -2,19 +2,23 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/app/Logo";
-import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import { OpticalAtmosphere } from "@/components/app/OpticalAtmosphere";
 import { REFERRAL_STORAGE, referralCode } from "@/lib/affiliate";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: { mode?: string; ref?: string }): { mode?: "signup"; ref?: string } => {
+  validateSearch: (search: { mode?: string; ref?: string; oauthError?: string }): { mode?: "signup"; ref?: string; oauthError?: string } => {
     const ref = referralCode.safeParse(search.ref);
-    return { ...(search.mode === "signup" || ref.success ? { mode: "signup" } : {}), ...(ref.success ? { ref: ref.data } : {}) };
+    const oauthError = typeof search.oauthError === "string" && search.oauthError.trim() ? search.oauthError.trim().slice(0, 300) : undefined;
+    return {
+      ...(search.mode === "signup" || ref.success ? { mode: "signup" } : {}),
+      ...(ref.success ? { ref: ref.data } : {}),
+      ...(oauthError ? { oauthError } : {}),
+    };
   },
   head: () => ({ meta: [
     { title: "Sign in — Staggerly" }, { name: "description", content: "Sign in to plan and run your drip-feed schedules." },
@@ -37,6 +41,8 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [oauthError, setOauthError] = useState<string | null>(search.oauthError ?? null);
   const [sent, setSent] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,8 +50,37 @@ function AuthPage() {
   }, [search.ref]);
 
   useEffect(() => {
-    void supabase.auth.getUser().then(({ data }) => { if (data.user) void navigate({ to: "/dashboard", replace: true }); });
-  }, [navigate]);
+    const queryParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const callbackError =
+      search.oauthError ??
+      queryParams.get("error_description") ??
+      hashParams.get("error_description") ??
+      queryParams.get("error") ??
+      hashParams.get("error");
+    if (callbackError) {
+      setOauthError(callbackError);
+      toast.error(callbackError);
+    }
+
+    let active = true;
+    const goToDashboard = () => {
+      if (active) void navigate({ to: "/dashboard", replace: true });
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) goToDashboard();
+    });
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) goToDashboard();
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [navigate, search.oauthError]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,11 +106,26 @@ function AuthPage() {
     } finally { setBusy(false); }
   }
 
-  async function social(provider: "google") {
-    const r = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin + "/auth" });
-    if (r.error) { toast.error("Sign-in was not completed"); return; }
-    if (r.redirected) return;
-    void navigate({ to: "/dashboard", replace: true });
+  async function social() {
+    setOauthError(null);
+    setGoogleBusy(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/dashboard`,
+        },
+      });
+      if (error) throw error;
+      if (!data.url) {
+        throw new Error("Google sign-in could not start. Check your Supabase Google provider settings.");
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not sign in with Google";
+      setOauthError(message);
+      toast.error(message);
+      setGoogleBusy(false);
+    }
   }
 
   return (
@@ -91,9 +141,16 @@ function AuthPage() {
             <div className="mt-6 text-sm">{sent}<Button variant="link" className="mt-3 px-0" onClick={() => { setSent(null); setMode("signin"); }}>Back to sign in</Button></div>
           ) : (
             <>
+              {oauthError && (
+                <div role="alert" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+                  {oauthError}
+                </div>
+              )}
               {mode !== "forgot" && (
                 <div className="mt-6 grid gap-2">
-                  <Button type="button" variant="optical" className="h-12 [&_svg]:size-[18px]" onClick={() => social("google")}><GoogleG /> Continue with Google</Button>
+                  <Button type="button" variant="optical" className="h-12 [&_svg]:size-[18px]" disabled={busy || googleBusy} onClick={() => void social()}>
+                    {googleBusy ? <><Loader2 className="animate-spin" /> Redirecting to Google…</> : <><GoogleG /> Continue with Google</>}
+                  </Button>
                   <div className="my-3 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or with email<span className="h-px flex-1 bg-border" /></div>
                 </div>
               )}
@@ -106,7 +163,7 @@ function AuthPage() {
                     <Input id="password" type="password" required minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
                   </div>
                 )}
-                <Button type="submit" variant="optical" className="optical-primary h-12" disabled={busy}>{busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}<ArrowRight /></Button>
+                <Button type="submit" variant="optical" className="optical-primary h-12" disabled={busy || googleBusy}>{busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}<ArrowRight /></Button>
               </form>
               <p className="mt-6 text-sm text-muted-foreground">
                 {mode === "signin" ? <>New here? <Button variant="link" className="h-auto px-1 py-0" onClick={() => setMode("signup")}>Create an account</Button></> : <>Have an account? <Button variant="link" className="h-auto px-1 py-0" onClick={() => setMode("signin")}>Sign in</Button></>}

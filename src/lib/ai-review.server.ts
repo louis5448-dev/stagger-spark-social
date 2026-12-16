@@ -1,4 +1,4 @@
-import { streamResponse } from "@lovable.dev/ai-gateway";
+import { streamAiResponse } from "./ai.server";
 import { campaignReviewSchema, type CampaignReview } from "./campaign-review";
 
 type Admin = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
@@ -54,7 +54,7 @@ function factsFor(task: ReviewTask, metrics: ReviewMetric[], runs: ReviewRun[]) 
 
 async function askForReview(facts: unknown): Promise<CampaignReview | null> {
   try {
-    const stream = await streamResponse({
+    const stream = await streamAiResponse({
       model: "openai/gpt-6.1-sol",
       input: [{
         role: "user",
