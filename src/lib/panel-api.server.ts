@@ -53,13 +53,25 @@ async function once(apiUrl: string, apiKey: string, params: Record<string, strin
     url = `${apiUrl.replace(/\/$/, "")}/${endpoint ?? ""}`;
     delete all["action"];
   }
-  let init: RequestInit = { method: "POST", headers, redirect: "error", signal: AbortSignal.timeout(timeoutMs) };
+  let init: RequestInit = { method: "POST", headers, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) };
   if (mode === "form") { headers["Content-Type"] = "application/x-www-form-urlencoded"; init.body = new URLSearchParams(all); }
   else if (mode === "json") { headers["Content-Type"] = "application/json"; init.body = JSON.stringify(all); }
   else { const u = new URL(url); for (const [k, v] of Object.entries(all)) u.searchParams.set(k, v); url = u.toString(); init = { ...init, method: "GET" }; }
 
   let res: Response;
-  try { res = await fetch(url, init); } catch {
+  try {
+    res = await fetch(url, init);
+    for (let redirects = 0; res.status >= 300 && res.status < 400; redirects++) {
+      if (params["action"] === "add") throw new PanelError("Provider redirected an order request; verify its orders before retrying.", "unknown");
+      const location = res.headers.get("Location");
+      if (!location || redirects >= 2) throw new PanelError("Provider API redirect could not be followed. Use its final API URL.", "rejected");
+      const target = normalizeApiUrl(new URL(location, url).toString());
+      if (new URL(target).origin !== new URL(apiUrl).origin) throw new PanelError("Provider redirects to another host. Enter its final API URL to connect safely.", "rejected");
+      url = target;
+      res = await fetch(url, init);
+    }
+  } catch (error) {
+    if (error instanceof PanelError) throw error;
     throw new PanelError("Could not reach the panel. Check its API URL and network access.", "unknown");
   }
   const text = (await res.text()).replace(/^\uFEFF/, "").trim();
@@ -152,7 +164,7 @@ export async function discoverPanel(url: string, key: string) {
     ...MODES.map((mode) => ({ mode, auth: "key", rest: false } satisfies PanelAdapter)),
     ...["api_key", "token", "bearer", "header"].flatMap((auth) => {
       const parsed = panelAdapterSchema.shape.auth.parse(auth);
-      return [false, true].map((rest) => ({ mode: "json", auth: parsed, rest } satisfies PanelAdapter));
+      return MODES.flatMap((mode) => [false, true].map((rest) => ({ mode, auth: parsed, rest } satisfies PanelAdapter)));
     }),
   ];
   const started = Date.now();

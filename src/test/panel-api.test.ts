@@ -28,6 +28,29 @@ describe("universal panel API", () => {
     await expect(addOrder("https://p.com/api/v2", "k", "1", "https://x.com/a", 100)).rejects.toThrow();
     expect(f).toHaveBeenCalledTimes(1);
   });
+  it("follows same-host redirects for read-only API requests", async () => {
+    const f = vi.fn().mockResolvedValueOnce(new Response(null, { status: 307, headers: { Location: "/api/v3/" } })).mockResolvedValueOnce(reply('{"balance":"9","currency":"INR"}'));
+    vi.stubGlobal("fetch", f);
+    expect(await getBalance("https://p.com/api/v2", "k")).toEqual({ balance: 9, currency: "INR" });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+  it("does not forward credentials to another host", async () => {
+    const f = vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { Location: "https://other.com/api/v2" } }));
+    vi.stubGlobal("fetch", f);
+    await expect(getBalance("https://p.com/api/v2", "k")).rejects.toThrow("another host");
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("never replays redirected orders", async () => {
+    const f = vi.fn().mockResolvedValue(new Response(null, { status: 307, headers: { Location: "/api/v3" } }));
+    vi.stubGlobal("fetch", f);
+    await expect(addOrder("https://p.com/api/v2", "k", "1", "https://x.com/a", 100)).rejects.toThrow("verify its orders");
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("discovers a form provider using api_key authentication", async () => {
+    const f = vi.fn((_url: string, init: RequestInit) => Promise.resolve(init.body instanceof URLSearchParams && init.body.has("api_key") ? reply('{"balance":"8","currency":"INR"}') : reply('{"error":"API key is required"}', 401)));
+    vi.stubGlobal("fetch", f);
+    expect((await discoverPanel("https://p.com/api/v1", "test-key")).adapter).toEqual({ mode: "form", auth: "api_key", rest: false });
+  });
   it("reads wrapped and keyed service lists", async () => {
     expect(parseServices({ data: [{ id: 5, name: "Views", price: "0.5", min: "10", max: "100" }] })[0]).toMatchObject({ service: "5", rate: 0.5, min: 10, max: 100 });
     expect(parseServices({ "7": { name: "Likes", rate: 1 } })[0]?.service).toBe("7");

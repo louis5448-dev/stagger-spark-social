@@ -5,7 +5,8 @@ export async function syncPanelServices(admin: typeof import("@/integrations/sup
   const adapter = known.success ? known.data : (await api.discoverPanel(panel.api_url, key)).adapter;
   const balance = await api.getBalance(panel.api_url, key, adapter);
   const list = await api.getServices(panel.api_url, key, adapter);
-  await admin.from("panels").update({ api_adapter: adapter, currency: balance.currency, balance: Number.isFinite(balance.balance) ? balance.balance : null }).eq("id", panel.id);
+  const { error: balanceError } = await admin.from("panels").update({ api_adapter: adapter, currency: balance.currency, balance: Number.isFinite(balance.balance) ? balance.balance : null }).eq("id", panel.id);
+  if (balanceError) throw new Error(balanceError.message);
   const now = new Date().toISOString();
   for (let i = 0; i < list.length; i += 500) {
     const chunk = list.slice(i, i + 500).map((s) => ({
@@ -15,8 +16,10 @@ export async function syncPanelServices(admin: typeof import("@/integrations/sup
     const { error } = await admin.from("panel_services").upsert(chunk, { onConflict: "panel_id,service_id" });
     if (error) throw new Error(error.message);
   }
-  await admin.from("panel_services").delete().eq("panel_id", panel.id).lt("updated_at", now);
-  await admin.from("panels").update({ last_synced_at: now, service_count: list.length, status: "ok", last_error: null }).eq("id", panel.id);
+  const { error: cleanupError } = await admin.from("panel_services").delete().eq("panel_id", panel.id).lt("updated_at", now);
+  if (cleanupError) throw new Error(cleanupError.message);
+  const { error: finishError } = await admin.from("panels").update({ last_synced_at: now, service_count: list.length, status: "ok", last_error: null }).eq("id", panel.id);
+  if (finishError) throw new Error(finishError.message);
   return list.length;
 }
 

@@ -2,6 +2,7 @@
 import { supabaseAdmin as admin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { providerRemains } from "./delivery";
+import { refusalRetryAt } from "./run-recovery";
 import { decryptSecret } from "./crypto.server";
 import {
   poolCompatible,
@@ -23,9 +24,9 @@ type Run = {
   attempts: number;
   comments?: string | null;
 };
-const keyCache = new Map<string, { url: string; key: string; name: string; adapter: PanelAdapter | undefined }>();
+type KeyCache = Map<string, { url: string; key: string; name: string; adapter: PanelAdapter | undefined }>;
 
-async function panelCreds(panelId: string) {
+async function panelCreds(panelId: string, keyCache: KeyCache) {
   const hit = keyCache.get(panelId);
   if (hit) return hit;
   const { data } = await admin
@@ -76,7 +77,7 @@ async function pauseTask(taskId: string, userId: string, reason: string) {
   await log(userId, taskId, null, "error", "task", `Task paused: ${reason}`, true);
 }
 
-async function sendRun(run: Run, maxRetries: number) {
+async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
   const [{ data: metric }, { data: task }] = await Promise.all([
     admin
       .from("task_metrics")
@@ -86,8 +87,6 @@ async function sendRun(run: Run, maxRetries: number) {
     admin.from("tasks").select("link, name").eq("id", run.task_id).maybeSingle(),
   ]);
   if (!metric || !task) return;
-  const wait = Date.parse(run.planned_at) - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, 4000)));
   try {
     const { data: fullRun } = await admin.from("runs").select("comments").eq("id", run.id).single();
     let pool: PoolService[] = [
@@ -113,7 +112,9 @@ async function sendRun(run: Run, maxRetries: number) {
             "id",
             members.map((m) => m.wholesale_service_id),
           );
-        const primary = services?.find((s) => s.id === metric.retail_service_id);
+        const { data: primary } = await admin.from("panel_services")
+          .select("id,panel_id,service_id,name,type,platform,min_qty,max_qty")
+          .eq("panel_id", metric.panel_id).eq("service_id", metric.service_id).maybeSingle();
         pool = members.flatMap((m) => {
           const service = services?.find((s) => s.id === m.wholesale_service_id);
           return service && primary && poolCompatible(primary, service, run.quantity)
@@ -136,7 +137,7 @@ async function sendRun(run: Run, maxRetries: number) {
     const result = await dispatchPool(
       pool,
       async (member) => {
-        const creds = await panelCreds(member.panel_id);
+        const creds = await panelCreds(member.panel_id, keyCache);
         return addOrder(
           creds.url,
           creds.key,
@@ -202,13 +203,13 @@ async function sendRun(run: Run, maxRetries: number) {
         "run",
         `${metric.metric} run #${run.seq} waiting — previous order on this link is still active; will try again in about a minute`,
       );
-    } else if (rejected && run.attempts <= maxRetries) {
+    } else if (rejected) {
       // Panel explicitly refused: no order exists, so retrying cannot double-send.
       await admin
         .from("runs")
         .update({
           status: "pending",
-          planned_at: new Date(Math.ceil((Date.now() + 60000) / 60000) * 60000).toISOString(),
+          planned_at: refusalRetryAt(Date.now(), run.attempts, maxRetries),
           error: msg,
         })
         .eq("id", run.id);
@@ -218,14 +219,7 @@ async function sendRun(run: Run, maxRetries: number) {
         run.id,
         "warning",
         "run",
-        `${metric.metric} run #${run.seq} refused by panel (${msg}); retrying in about a minute`,
-      );
-    } else if (rejected) {
-      await admin.from("runs").update({ status: "failed", error: msg }).eq("id", run.id);
-      await pauseTask(
-        run.task_id,
-        run.user_id,
-        `${metric.metric} run #${run.seq} failed after ${run.attempts} attempts: ${msg}`,
+        `${metric.metric} run #${run.seq} refused by panel (${msg}); queued for a later retry`,
       );
     } else {
       // No clear answer: the order may exist. Never resend automatically.
@@ -240,27 +234,34 @@ async function sendRun(run: Run, maxRetries: number) {
 }
 
 export async function runTick() {
-  keyCache.clear();
+  const keyCache: KeyCache = new Map();
   const started = Date.now();
-  const { data: due, error } = await admin.rpc("claim_due_runs", {
-    lookahead_seconds: 4,
-    max_rows: 60,
-  });
-  if (error) throw new Error(error.message);
+  // Reconcile earlier accepted orders even on ticks with a large dispatch queue.
+  await pollStatuses(keyCache);
   const retryCache = new Map<string, number>();
-  const runs: Run[] = due ?? [];
-  for (const r of runs) {
-    if (!retryCache.has(r.user_id)) {
-      const { data } = await admin
-        .from("user_settings")
-        .select("max_retries")
-        .eq("user_id", r.user_id)
-        .maybeSingle();
-      retryCache.set(r.user_id, data?.max_retries ?? 2);
+  let claimed = 0;
+  // Claim only the next bounded batch, never 60 rows that may outlive this tick.
+  while (claimed < 60 && Date.now() - started < 20000) {
+    const { data: due, error } = await admin.rpc("claim_due_runs", {
+      lookahead_seconds: 0,
+      max_rows: 3,
+    });
+    if (error) throw new Error(error.message);
+    const runs: Run[] = due ?? [];
+    if (!runs.length) break;
+    claimed += runs.length;
+    for (const r of runs) {
+      if (!retryCache.has(r.user_id)) {
+        const { data } = await admin
+          .from("user_settings")
+          .select("max_retries")
+          .eq("user_id", r.user_id)
+          .maybeSingle();
+        retryCache.set(r.user_id, data?.max_retries ?? 2);
+      }
     }
+    await Promise.all(runs.map((r) => sendRun(r, retryCache.get(r.user_id) ?? 2, keyCache)));
   }
-  for (let i = 0; i < runs.length; i += 3)
-    await Promise.all(runs.slice(i, i + 3).map((r) => sendRun(r, retryCache.get(r.user_id) ?? 2)));
 
   // A send that never finished (worker died mid-request) is treated as unknown, never resent.
   const { data: stuck } = await admin
@@ -282,12 +283,12 @@ export async function runTick() {
     .select("id, user_id, name")
     .eq("status", "running");
   for (const t of active ?? []) {
-    const { count } = await admin
+    const { count, error: countError } = await admin
       .from("runs")
       .select("id", { count: "exact", head: true })
       .eq("task_id", t.id)
       .in("status", ["pending", "sending", "unknown", "failed"]);
-    if ((count ?? 0) === 0) {
+    if (!countError && count === 0) {
       await admin.rpc("refund_task_unsent", { _task_id: t.id });
       await admin
         .from("tasks")
@@ -305,12 +306,11 @@ export async function runTick() {
     }
   }
 
-  if (Date.now() - started < 20000) await pollStatuses();
-  if (Date.now() - started < 25000) await autoSync();
-  return { sent: runs.length };
+  if (Date.now() - started < 25000) await autoSync(keyCache);
+  return { claimed };
 }
 
-async function pollStatuses() {
+async function pollStatuses(keyCache: KeyCache) {
   const { data: rows } = await admin
     .from("runs")
     .select("id, metric_id, dispatch_panel_id, panel_order_id, task_metrics!inner(panel_id)")
@@ -331,7 +331,7 @@ async function pollStatuses() {
   const now = new Date().toISOString();
   for (const [pid, list] of byPanel) {
     try {
-      const creds = await panelCreds(pid);
+      const creds = await panelCreds(pid, keyCache);
       const res = await getStatuses(
         creds.url,
         creds.key,
@@ -368,10 +368,10 @@ async function pollStatuses() {
   }
 }
 
-async function autoSync() {
+async function autoSync(keyCache: KeyCache) {
   const { data: panels } = await admin
     .from("panels")
-    .select("id, user_id, api_url, name, last_synced_at")
+    .select("id, user_id, api_url, name, last_synced_at, pro_owned")
     .order("last_synced_at", { ascending: true, nullsFirst: true })
     .limit(5);
   for (const p of panels ?? []) {
@@ -383,7 +383,7 @@ async function autoSync() {
     const hours = s?.auto_sync_hours ?? 6;
     if (p.last_synced_at && Date.parse(p.last_synced_at) > Date.now() - hours * 3600000) continue;
     try {
-      const creds = await panelCreds(p.id);
+      const creds = await panelCreds(p.id, keyCache);
       const { syncPanelServices } = await import("./panel-sync.server");
       const n = await syncPanelServices(admin, p, creds.key);
       await log(p.user_id, null, null, "info", "sync", `Auto-synced ${n} services from ${p.name}`);
