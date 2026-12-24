@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { activeLinkCollision, collisionDelay, dispatchPool, rotatePool, poolCompatible } from "@/lib/service-pool";
+import { activeLinkCollision, collisionDelay, dispatchPool, rotatePool, poolCompatible, recoveryMember } from "@/lib/service-pool";
 import { countdown, reportedDelivered, providerRemains, type DeliveryRun } from "@/lib/delivery";
 import { parseReelSnapshot, reelLink, verifiedBaseline } from "@/lib/reel-telemetry";
 import { publicLog } from "@/lib/customer-privacy";
@@ -14,6 +14,12 @@ const run: DeliveryRun = {
   status_checked_at: "2026-12-09T12:10:00Z",
 };
 describe("multi-service pacing", () => {
+  it("restarts the recovery cycle after both backups without dropping the run", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map(attempt => recoveryMember(["primary", "backup1", "backup2"], attempt))).toEqual(["primary", "primary", "primary", "backup1", "primary", "backup1", "backup2", "primary"]);
+    expect(recoveryMember([], 1)).toBeUndefined();
+    expect(recoveryMember(["primary"], 100)).toBe("primary");
+    expect(recoveryMember(["primary", "backup1"], 4)).toBe("backup1");
+  });
   it("alternates three services by batch and cycles back", () => {
     expect([1, 2, 3, 4].map((seq) => rotatePool(["A", "B", "C"], seq)[0])).toEqual([
       "A",

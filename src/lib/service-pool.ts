@@ -19,6 +19,12 @@ export function activeLinkCollision(message: string) {
     message,
   );
 }
+/** One persisted claim per attempt; no long retry loop inside a cron invocation. */
+export function recoveryMember<T>(members: T[], attempts: number): T | undefined {
+  const sequence = members.length > 2 ? [0, 0, 0, 1, 0, 1, 2] : members.length > 1 ? [0, 0, 0, 1, 0, 1] : [0];
+  const position = Math.max(0, attempts - 1) % sequence.length;
+  return members[sequence[position] ?? 0];
+}
 export async function dispatchPool<T>(
   members: T[],
   send: (member: T) => Promise<string>,

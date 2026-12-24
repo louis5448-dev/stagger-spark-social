@@ -8,7 +8,7 @@ import {
   poolCompatible,
   activeLinkCollision,
   collisionDelay,
-  dispatchPool,
+  recoveryMember,
   type PoolService,
 } from "./service-pool";
 import { addOrder, getStatuses, PanelError, panelAdapterSchema, type PanelAdapter } from "./panel-api.server";
@@ -68,15 +68,6 @@ async function log(
   });
 }
 
-async function pauseTask(taskId: string, userId: string, reason: string) {
-  await admin
-    .from("tasks")
-    .update({ status: "paused", pause_reason: "Delivery needs attention. Contact support." })
-    .eq("id", taskId)
-    .eq("status", "running");
-  await log(userId, taskId, null, "error", "task", `Task paused: ${reason}`, true);
-}
-
 async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
   const [{ data: metric }, { data: task }] = await Promise.all([
     admin
@@ -134,11 +125,10 @@ async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
       }
     }
     if (!pool.length) throw new PanelError("No compatible service covers this batch", "rejected");
-    const result = await dispatchPool(
-      pool,
-      async (member) => {
-        const creds = await panelCreds(member.panel_id, keyCache);
-        return addOrder(
+    const member = recoveryMember(pool, run.attempts);
+    if (!member) throw new PanelError("No compatible delivery service", "rejected");
+    const creds = await panelCreds(member.panel_id, keyCache);
+    const orderId = await addOrder(
           creds.url,
           creds.key,
           member.service_id,
@@ -146,13 +136,7 @@ async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
           run.quantity,
           fullRun?.comments ?? undefined,
           creds.adapter,
-        );
-      },
-      (e) => e instanceof PanelError && e.kind === "rejected" && activeLinkCollision(e.message),
-      2,
-      () => new Promise((resolve) => setTimeout(resolve, 750 + Math.random() * 500)),
     );
-    const orderId = result.orderId;
     const sentAt = new Date();
     await admin
       .from("runs")
@@ -160,8 +144,8 @@ async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
         status: "sent",
         sent_at: sentAt.toISOString(),
         panel_order_id: orderId,
-        dispatch_panel_id: result.member.panel_id,
-        dispatch_service_id: result.member.service_id,
+        dispatch_panel_id: member.panel_id,
+        dispatch_service_id: member.service_id,
         error: null,
       })
       .eq("id", run.id);
@@ -172,7 +156,7 @@ async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
       run.id,
       "info",
       "run",
-      `${metric.metric} run #${run.seq}: ${run.quantity} sent via ${result.member.panel_id === metric.panel_id && result.member.service_id === metric.service_id ? "primary" : "backup"} service ${result.member.service_id} — order ${orderId} (${delay >= 0 ? "+" : ""}${delay}s)`,
+      `${metric.metric} run #${run.seq}: ${run.quantity} sent via ${member.panel_id === metric.panel_id && member.service_id === metric.service_id ? "primary" : "backup"} service ${member.service_id} — order ${orderId} (${delay >= 0 ? "+" : ""}${delay}s)`,
       false,
       { planned_at: run.planned_at, sent_at: sentAt.toISOString(), delay_s: delay },
     );
@@ -180,12 +164,11 @@ async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
     const msg = e instanceof Error ? e.message : "Unknown error";
     const rejected = e instanceof PanelError && e.kind === "rejected";
     if (rejected && activeLinkCollision(msg)) {
-      // Panel allows one active order per link+service: wait for the previous one to finish, without using up a retry.
+      // Advance the persisted recovery step while allowing active orders to settle.
       await admin
         .from("runs")
         .update({
           status: "pending",
-          attempts: Math.max(0, run.attempts - 1),
           planned_at: collisionDelay(Date.now(), Math.random()),
           error: msg,
         })
@@ -203,8 +186,8 @@ async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
         "run",
         `${metric.metric} run #${run.seq} waiting — previous order on this link is still active; will try again in about a minute`,
       );
-    } else if (rejected) {
-      // Panel explicitly refused: no order exists, so retrying cannot double-send.
+    } else {
+      // Owner opted into automatic recovery even for ambiguous provider replies.
       await admin
         .from("runs")
         .update({
@@ -219,15 +202,7 @@ async function sendRun(run: Run, maxRetries: number, keyCache: KeyCache) {
         run.id,
         "warning",
         "run",
-        `${metric.metric} run #${run.seq} refused by panel (${msg}); queued for a later retry`,
-      );
-    } else {
-      // No clear answer: the order may exist. Never resend automatically.
-      await admin.from("runs").update({ status: "unknown", error: msg }).eq("id", run.id);
-      await pauseTask(
-        run.task_id,
-        run.user_id,
-        `${metric.metric} run #${run.seq} got no clear reply (${msg}). Check your panel's orders, then mark it sent or retry.`,
+        `${metric.metric} run #${run.seq} rescheduled after ${rejected ? "provider refusal" : "unclear reply (duplicate provider order possible)"} (${msg}); quantity unchanged, next recovery step will run automatically`,
       );
     }
   }
@@ -263,19 +238,15 @@ export async function runTick() {
     await Promise.all(runs.map((r) => sendRun(r, retryCache.get(r.user_id) ?? 2, keyCache)));
   }
 
-  // A send that never finished (worker died mid-request) is treated as unknown, never resent.
+  // Reclaim abandoned sends without pausing the task or reducing its quantity.
   const { data: stuck } = await admin
     .from("runs")
-    .update({ status: "unknown", error: "Send did not complete" })
+    .update({ status: "pending", planned_at: collisionDelay(Date.now(), 0), error: "Send did not complete; rescheduled automatically (duplicate provider order possible)" })
     .eq("status", "sending")
     .lt("claimed_at", new Date(Date.now() - 5 * 60000).toISOString())
-    .select("task_id, user_id, seq");
+    .select("id, task_id, user_id, seq");
   for (const s of stuck ?? [])
-    await pauseTask(
-      s.task_id,
-      s.user_id,
-      `Run #${s.seq} send did not complete. Check your panel before resuming.`,
-    );
+    await log(s.user_id, s.task_id, s.id, "warning", "run", `Run #${s.seq} interrupted; rescheduled automatically with unchanged quantity. Duplicate provider order possible.`, true);
 
   // Close tasks with nothing left to send.
   const { data: active } = await admin
